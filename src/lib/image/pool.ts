@@ -1,0 +1,262 @@
+import { decodeOnMain, toTransferableBitmap, type Decoded } from "./decode";
+import { CancelledError, processImage } from "./pipeline";
+import { canUseWorkers } from "./support";
+import type { EncodeSettings, EncoderSupport, JobRequest, ProcessOutput, SourceFormat, WorkerResponse } from "./types";
+
+export interface PoolJob {
+  id: string;
+  file: File;
+  sourceFormat: SourceFormat;
+  settings: EncodeSettings;
+}
+
+export type PoolEvent =
+  | { type: "start"; id: string }
+  | { type: "progress"; id: string; progress: number }
+  | { type: "done"; id: string; output: ProcessOutput }
+  | { type: "error"; id: string; message: string }
+  | { type: "cancelled"; id: string };
+
+interface Slot {
+  worker: Worker;
+  job: PoolJob | null;
+  /** Set once the worker has answered at least one message, i.e. its script loaded. */
+  alive: boolean;
+}
+
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Runs encode jobs on a small pool of Web Workers so the page stays responsive.
+ * Where workers or OffscreenCanvas are unavailable it runs the same pipeline on the main
+ * thread, one image at a time.
+ */
+export class EncoderPool {
+  readonly size: number;
+  private mode: "worker" | "main";
+  private queue: PoolJob[] = [];
+  private slots: Slot[] = [];
+  private mainJob: { job: PoolJob; cancelled: boolean } | null = null;
+  private disposed = false;
+
+  constructor(
+    private readonly support: EncoderSupport,
+    private readonly emit: (event: PoolEvent) => void,
+  ) {
+    this.mode = canUseWorkers() ? "worker" : "main";
+    const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 2 : 2;
+    this.size = Math.min(4, Math.max(1, cores - 1));
+  }
+
+  /** `true` when encoding happens off the main thread. */
+  get usesWorkers(): boolean {
+    return this.mode === "worker";
+  }
+
+  enqueue(job: PoolJob) {
+    if (this.disposed) return;
+    this.cancel(job.id, true);
+    this.queue.push(job);
+    this.pump();
+  }
+
+  /** Stops a queued or running job. A running worker is terminated, which is the only way to interrupt an encode. */
+  cancel(id: string, silent = false) {
+    const queued = this.queue.findIndex((job) => job.id === id);
+    if (queued >= 0) {
+      this.queue.splice(queued, 1);
+      if (!silent) this.emit({ type: "cancelled", id });
+      return;
+    }
+    const slot = this.slots.find((s) => s.job?.id === id);
+    if (slot) {
+      this.removeSlot(slot);
+      if (!silent) this.emit({ type: "cancelled", id });
+      this.pump();
+      return;
+    }
+    if (this.mainJob?.job.id === id && !this.mainJob.cancelled) {
+      this.mainJob.cancelled = true;
+      if (!silent) this.emit({ type: "cancelled", id });
+    }
+  }
+
+  cancelAll() {
+    const ids = [
+      ...this.queue.map((job) => job.id),
+      ...this.slots.flatMap((slot) => (slot.job ? [slot.job.id] : [])),
+      ...(this.mainJob && !this.mainJob.cancelled ? [this.mainJob.job.id] : []),
+    ];
+    for (const id of ids) this.cancel(id);
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.queue = [];
+    for (const slot of this.slots) slot.worker.terminate();
+    this.slots = [];
+    if (this.mainJob) this.mainJob.cancelled = true;
+  }
+
+  private removeSlot(slot: Slot) {
+    slot.worker.terminate();
+    slot.job = null;
+    this.slots = this.slots.filter((s) => s !== slot);
+  }
+
+  private pump() {
+    if (this.disposed) return;
+    if (this.mode === "main") {
+      void this.runOnMain();
+      return;
+    }
+    while (this.queue.length > 0) {
+      let slot = this.slots.find((s) => !s.job);
+      if (!slot) {
+        if (this.slots.length >= this.size) return;
+        const created = this.createSlot();
+        if (!created) {
+          this.fallBackToMain();
+          return;
+        }
+        slot = created;
+      }
+      const job = this.queue.shift()!;
+      slot.job = job;
+      this.emit({ type: "start", id: job.id });
+      void this.send(slot, job, job.sourceFormat === "svg");
+    }
+  }
+
+  private createSlot(): Slot | null {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./worker.ts", import.meta.url));
+    } catch {
+      return null;
+    }
+    const slot: Slot = { worker, job: null, alive: false };
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => this.onMessage(slot, event.data);
+    worker.onerror = (event) => {
+      event.preventDefault();
+      if (!this.slots.includes(slot)) return;
+      if (!slot.alive) {
+        // The worker script itself failed to start: stop using workers altogether.
+        this.fallBackToMain();
+        return;
+      }
+      const job = slot.job;
+      this.removeSlot(slot);
+      if (job) this.emit({ type: "error", id: job.id, message: "The encoder ran out of memory or crashed on this image." });
+      this.pump();
+    };
+    this.slots.push(slot);
+    return slot;
+  }
+
+  /** Posts a job to a worker, decoding on the page first when the worker cannot. */
+  private async send(slot: Slot, job: PoolJob, decodeHere: boolean) {
+    const request: JobRequest = {
+      id: job.id,
+      file: job.file,
+      sourceFormat: job.sourceFormat,
+      settings: job.settings,
+      support: this.support,
+    };
+    try {
+      if (!decodeHere) {
+        slot.worker.postMessage(request);
+        return;
+      }
+      const decoded = await decodeOnMain(job.file, job.sourceFormat, job.settings.resize);
+      const bitmap = await toTransferableBitmap(decoded);
+      if (slot.job !== job) {
+        bitmap.close();
+        return;
+      }
+      request.bitmap = bitmap;
+      request.logicalWidth = decoded.logicalWidth;
+      request.logicalHeight = decoded.logicalHeight;
+      slot.worker.postMessage(request, [bitmap]);
+    } catch (error) {
+      if (slot.job !== job) return;
+      slot.job = null;
+      this.emit({ type: "error", id: job.id, message: error instanceof Error ? error.message : "This image could not be opened." });
+      this.pump();
+    }
+  }
+
+  private onMessage(slot: Slot, message: WorkerResponse) {
+    slot.alive = true;
+    const job = slot.job;
+    if (!job || job.id !== message.id) return;
+    switch (message.type) {
+      case "progress":
+        this.emit(message);
+        return;
+      case "need-decode":
+        void this.send(slot, job, true);
+        return;
+      case "done":
+      case "error":
+        slot.job = null;
+        this.emit(message);
+        this.pump();
+        return;
+    }
+  }
+
+  private fallBackToMain() {
+    const running = this.slots.flatMap((slot) => (slot.job ? [slot.job] : []));
+    for (const slot of this.slots) slot.worker.terminate();
+    this.slots = [];
+    this.mode = "main";
+    this.queue = [...running, ...this.queue];
+    void this.runOnMain();
+  }
+
+  private async runOnMain() {
+    if (this.mainJob) return;
+    while (this.queue.length > 0 && !this.disposed) {
+      const job = this.queue.shift()!;
+      const current = { job, cancelled: false };
+      this.mainJob = current;
+      this.emit({ type: "start", id: job.id });
+      let decoded: Decoded | null = null;
+      try {
+        await breathe();
+        decoded = await decodeOnMain(job.file, job.sourceFormat, job.settings.resize);
+        const output = await processImage(
+          {
+            source: decoded.source,
+            pixelWidth: decoded.pixelWidth,
+            pixelHeight: decoded.pixelHeight,
+            logicalWidth: decoded.logicalWidth,
+            logicalHeight: decoded.logicalHeight,
+            sourceFormat: job.sourceFormat,
+            original: job.file,
+            settings: job.settings,
+            support: this.support,
+          },
+          {
+            onProgress: (progress) => {
+              if (!current.cancelled) this.emit({ type: "progress", id: job.id, progress });
+            },
+            checkCancelled: () => {
+              if (current.cancelled) throw new CancelledError();
+            },
+            breathe,
+          },
+        );
+        if (!current.cancelled) this.emit({ type: "done", id: job.id, output });
+      } catch (error) {
+        if (!current.cancelled && !(error instanceof CancelledError)) {
+          this.emit({ type: "error", id: job.id, message: error instanceof Error ? error.message : "This image could not be processed." });
+        }
+      } finally {
+        decoded?.close();
+        this.mainJob = null;
+      }
+    }
+  }
+}
