@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { navLinks } from "@/lib/site";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -41,15 +41,19 @@ export function SiteHeader() {
               </SheetHeader>
               <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
                 {navLinks.map((l) => (
-                  <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
-                    {l.label}
-                  </Link>
+                  <SheetClose key={l.href} asChild>
+                    <Link href={l.href} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
+                      {l.label}
+                    </Link>
+                  </SheetClose>
                 ))}
-                <Button asChild className="mt-3">
-                  <Link href="/compress/">
-                    Compress images <ArrowRight />
-                  </Link>
-                </Button>
+                <SheetClose asChild>
+                  <Button asChild className="mt-3">
+                    <Link href="/compress/">
+                      Compress images <ArrowRight />
+                    </Link>
+                  </Button>
+                </SheetClose>
               </nav>
             </SheetContent>
           </Sheet>

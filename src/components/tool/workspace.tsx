@@ -175,7 +175,8 @@ export function Workspace() {
     let outdated = 0;
     for (const item of items) {
       if (item.status === "queued" || item.status === "processing") working += 1;
-      if (item.output) {
+      // An image being redone still holds its old result; it is not done until the new one arrives.
+      if (item.output && item.status !== "queued" && item.status !== "processing") {
         done += 1;
         before += item.file.size;
         after += item.output.blob.size;
@@ -194,7 +195,7 @@ export function Workspace() {
   );
 
   const downloadAll = useCallback(async () => {
-    const done = items.filter((item) => item.output);
+    const done = items.filter((item) => item.output && item.status !== "queued" && item.status !== "processing");
     if (done.length === 0) return;
     if (done.length === 1) {
       download(done[0].id);
@@ -281,12 +282,12 @@ export function Workspace() {
                     {totals.done > 0 && (
                       <>
                         {" · "}
-                        {saved >= 0 ? (
+                        {totals.after <= totals.before ? (
                           <span className="font-medium text-emerald-700 dark:text-emerald-300">
                             saved {formatBytes(totals.before - totals.after)} ({saved}%)
                           </span>
                         ) : (
-                          <span className="font-medium text-amber-700 dark:text-amber-300">{-saved}% larger than the originals</span>
+                          <span className="font-medium text-amber-700 dark:text-amber-300">{Math.max(1, -saved)}% larger than the originals</span>
                         )}
                       </>
                     )}

@@ -378,7 +378,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <Label htmlFor={id("percent")}>Scale</Label>
-              <span className="font-mono text-sm tabular">{resize.percent}%</span>
+              <span className="font-mono text-sm tabular">{Math.min(resize.percent, resize.upscale ? 400 : 100)}%</span>
             </div>
             <Slider
               id={id("percent")}

@@ -177,6 +177,30 @@ interface Encoded {
   targetMet: boolean | null;
 }
 
+/** True for an animated WebP or an animated PNG. The browser decodes only their first frame, so re-encoding one loses the animation. */
+async function isAnimated(file: Blob, format: SourceFormat): Promise<boolean> {
+  if (format !== "webp" && format !== "png") return false;
+  try {
+    const b = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    if (format === "webp") {
+      // An extended header (VP8X) with the animation flag set.
+      return b.length > 20 && b[12] === 0x56 && b[13] === 0x50 && b[14] === 0x38 && b[15] === 0x58 && (b[20] & 0x02) !== 0;
+    }
+    // PNG: an acTL chunk before the first IDAT.
+    let p = 8;
+    while (p + 8 <= b.length) {
+      const length = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0;
+      const type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+      if (type === "acTL") return true;
+      if (type === "IDAT") return false;
+      p += 12 + length;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}): Promise<ProcessOutput> {
   const { settings, support, source } = input;
   const step = async (progress: number) => {
@@ -306,12 +330,23 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   let { blob } = result;
   let { quality, colors } = result;
   let keptOriginal = false;
+  let outFormat: OutputFormat = format;
 
   // Never hand back a bigger file when nothing about the image was meant to change.
-  const sameFormat = input.sourceFormat === format;
+  // With "Original", a WebP or AVIF this browser cannot write is converted; if that does not make it smaller,
+  // the original file is the better answer. An animation is kept as it is, since re-encoding leaves one still frame.
+  const src = input.sourceFormat;
+  const keepable: OutputFormat | null =
+    src === format ? format : settings.format === "original" && (src === "webp" || src === "avif") ? src : null;
   const targetOk = settings.mode !== "target" || input.original.size <= Math.max(1, settings.targetKB) * 1024;
-  if (sameFormat && isIdentityPlan(plan, srcW, srcH) && blob.size >= input.original.size && targetOk) {
-    blob = input.original.slice(0, input.original.size, OUTPUT_MIME[format]);
+  if (
+    keepable &&
+    isIdentityPlan(plan, srcW, srcH) &&
+    targetOk &&
+    (blob.size >= input.original.size || (src === format && (await isAnimated(input.original, src))))
+  ) {
+    outFormat = keepable;
+    blob = input.original.slice(0, input.original.size, OUTPUT_MIME[keepable]);
     keptOriginal = true;
     quality = null;
     colors = null;
@@ -327,7 +362,7 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     blob,
     width,
     height,
-    format,
+    format: outFormat,
     quality,
     colors,
     targetMet: result.targetMet === null ? null : result.targetMet || (keptOriginal && targetOk),
