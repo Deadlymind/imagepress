@@ -1,5 +1,7 @@
 # ImagePress
 
+**Live site: [imagepress.deadlymind.com](https://imagepress.deadlymind.com)**
+
 A free batch image compressor, resizer and converter that runs entirely in the browser. There is no backend, database, authentication or paid API: images are decoded, resized and encoded on the user's device, in Web Workers.
 
 ## Features
