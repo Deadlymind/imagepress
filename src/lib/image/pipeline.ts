@@ -1,5 +1,6 @@
 import { OUTPUT_MIME, isLossyFormat, isOpaqueFormat, resolveOutputFormat } from "./formats";
 import { computePlan, isIdentityPlan, scalePlan } from "./plan";
+import { splitStats } from "./quantize-fix";
 import type { EncodeSettings, EncoderSupport, OutputFormat, ProcessOutput, RenderPlan, SourceFormat } from "./types";
 
 /**
@@ -104,20 +105,30 @@ function render(source: CanvasImageSource, plan: RenderPlan, rx: number, ry: num
   return canvas;
 }
 
+/** Palette PNGs that kept every colour of the picture: nothing was reduced, so no colour count is shown for them. */
+const keptEveryColour = new WeakSet<Blob>();
+
 async function encodePalettePng(canvas: AnyCanvas, colors: number): Promise<Blob> {
   const pixels = context(canvas).getImageData(0, 0, canvas.width, canvas.height);
   const { default: UPNG } = await import("upng-js");
-  // UPNG's colour reduction blends colours whose channels add up to the same number (pure red and pure
-  // blue become purple). An image that already has fewer colours than the palette needs no reduction:
-  // 0 keeps every colour, and UPNG still writes a palette PNG.
+  // UPNG 2.1.0 blended colours whose channels add up to the same number (pure red and pure blue became
+  // purple, shaded red/green/blue stripes grey). The step at fault is replaced by a corrected copy.
+  if (UPNG.quantize && typeof UPNG.quantize.estats === "function" && UPNG.quantize.estats !== splitStats) {
+    UPNG.quantize.estats = splitStats;
+  }
+  // An image that already has fewer colours than the palette needs no reduction: 0 keeps every colour,
+  // and UPNG still writes a palette PNG.
   const rgba = new Uint32Array(pixels.data.buffer);
   const seen = new Set<number>();
   let last = -1;
   for (let i = 0; i < rgba.length && seen.size < colors; i++) {
     if (rgba[i] !== last) seen.add((last = rgba[i]));
   }
-  const encoded = UPNG.encode([pixels.data.buffer], canvas.width, canvas.height, seen.size < colors ? 0 : colors);
-  return new Blob([encoded], { type: "image/png" });
+  const exact = seen.size < colors;
+  const encoded = UPNG.encode([pixels.data.buffer], canvas.width, canvas.height, exact ? 0 : colors);
+  const blob = new Blob([encoded], { type: "image/png" });
+  if (exact) keptEveryColour.add(blob);
+  return blob;
 }
 
 async function encode(canvas: AnyCanvas, format: OutputFormat, quality: number, colors: number | null): Promise<Blob> {
@@ -348,6 +359,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   const { plan } = result;
   let { blob } = result;
   let { quality, colors } = result;
+  // "188 colours" on a picture that had 3 and kept them all said something that did not happen.
+  if (colors !== null && keptEveryColour.has(blob)) colors = null;
   let keptOriginal = false;
   let outFormat: OutputFormat = format;
 
