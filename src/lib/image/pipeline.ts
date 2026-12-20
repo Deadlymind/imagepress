@@ -107,7 +107,16 @@ function render(source: CanvasImageSource, plan: RenderPlan, rx: number, ry: num
 async function encodePalettePng(canvas: AnyCanvas, colors: number): Promise<Blob> {
   const pixels = context(canvas).getImageData(0, 0, canvas.width, canvas.height);
   const { default: UPNG } = await import("upng-js");
-  const encoded = UPNG.encode([pixels.data.buffer], canvas.width, canvas.height, colors);
+  // UPNG's colour reduction blends colours whose channels add up to the same number (pure red and pure
+  // blue become purple). An image that already has fewer colours than the palette needs no reduction:
+  // 0 keeps every colour, and UPNG still writes a palette PNG.
+  const rgba = new Uint32Array(pixels.data.buffer);
+  const seen = new Set<number>();
+  let last = -1;
+  for (let i = 0; i < rgba.length && seen.size < colors; i++) {
+    if (rgba[i] !== last) seen.add((last = rgba[i]));
+  }
+  const encoded = UPNG.encode([pixels.data.buffer], canvas.width, canvas.height, seen.size < colors ? 0 : colors);
   return new Blob([encoded], { type: "image/png" });
 }
 
@@ -187,10 +196,12 @@ async function isAnimated(file: Blob, format: SourceFormat): Promise<boolean> {
       return b.length > 20 && b[12] === 0x56 && b[13] === 0x50 && b[14] === 0x38 && b[15] === 0x58 && (b[20] & 0x02) !== 0;
     }
     // PNG: an acTL chunk before the first IDAT.
+    // Read chunk by chunk: a large colour profile or text chunk can push acTL past the first 4 KB.
     let p = 8;
-    while (p + 8 <= b.length) {
-      const length = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0;
-      const type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    while (p + 8 <= file.size) {
+      const h = new Uint8Array(await file.slice(p, p + 8).arrayBuffer());
+      const length = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
+      const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
       if (type === "acTL") return true;
       if (type === "IDAT") return false;
       p += 12 + length;
@@ -218,7 +229,12 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   const background = isOpaqueFormat(format) ? normalizeHex(settings.background) : null;
   const basePlan = computePlan(srcW, srcH, settings.resize);
   const draw = (plan: RenderPlan) => render(source, plan, rx, ry, background);
-  const canReduce = (plan: RenderPlan) => plan.outWidth * plan.outHeight <= MAX_PALETTE_PIXELS;
+  // UPNG writes into a buffer of "raw size + 100 bytes" and silently cuts off the rest. A palette PNG of a
+  // tiny image can be larger than that, so tiny images stay lossless (they are a few hundred bytes anyway).
+  const canReduce = (plan: RenderPlan) => {
+    const pixels = plan.outWidth * plan.outHeight;
+    return pixels >= 1024 && pixels <= MAX_PALETTE_PIXELS;
+  };
 
   await step(0.12);
   let canvas = draw(basePlan);
@@ -240,7 +256,10 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     const target = Math.max(1, settings.targetKB) * 1024;
     const allowResize = settings.targetAllowResize;
     const minQuality = allowResize ? 35 : 5;
-    const maxRounds = allowResize ? 6 : 1;
+    // An untouched image that is already under the target in its own format is never shrunk:
+    // when no re-encode fits, the "keep original" rule below hands back the source file.
+    const originalFits = input.sourceFormat === format && isIdentityPlan(basePlan, srcW, srcH) && input.original.size <= target;
+    const maxRounds = allowResize && !originalFits ? 6 : 1;
     let plan = basePlan;
     let factor = 1;
     let encodes = 0;
@@ -277,7 +296,7 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
         let bestQuality = minQuality;
         let lo = minQuality;
         let hi = TARGET_MAX_QUALITY;
-        while (hi - lo > 2) {
+        while (hi - lo > 1) {
           const mid = Math.round((lo + hi) / 2);
           const blob = await encode(canvas, format, mid, null);
           await tick();
