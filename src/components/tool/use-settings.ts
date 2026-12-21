@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { locale } from "@/i18n";
+import { displayNaming } from "@/lib/image/naming";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "@/lib/image/settings";
 import type { Settings } from "@/lib/image/types";
 
@@ -29,7 +31,7 @@ function getServerSnapshot(): Settings {
 
 function write(next: Settings) {
   current = next;
-  saveSettings(next);
+  saveSettings({ ...next, naming: displayNaming(next.naming, locale()) });
   for (const listener of listeners) listener();
 }
 

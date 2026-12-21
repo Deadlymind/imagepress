@@ -5,8 +5,11 @@ import { AlertTriangle, Ban, Download, ImageIcon, Loader2, RotateCw, SplitSquare
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatBytes, percentSaved } from "@/lib/format";
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { colourCount, formatBytes, formatPercent, imageError, percentSaved } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
+import { displayName, sampleDescription } from "@/lib/image/samples";
 import type { BatchItem } from "@/lib/image/types";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +25,7 @@ function Tag({ children, tone = "muted" }: { children: React.ReactNode; tone?: "
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap",
+        "inline-flex max-w-full items-center rounded-full px-1.5 py-0.5 text-[11px] leading-snug font-medium wrap-anywhere",
         tone === "muted" && "bg-muted text-muted-foreground",
         tone === "warn" && "bg-amber-500/15 text-amber-700 dark:text-amber-300",
         tone === "brand" && "bg-brand-soft text-brand",
@@ -49,11 +52,11 @@ function IconAction({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={label} onClick={onClick} disabled={disabled} className={className}>
+        <Button translate="no" variant="ghost" size="icon" aria-label={label} onClick={onClick} disabled={disabled} className={className}>
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent translate="no" className="max-w-[min(24rem,90vw)] wrap-anywhere">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -65,7 +68,11 @@ interface RowProps extends RowActions {
 }
 
 const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompare, onDownload, onCancel, onRetry, onRemove }: RowProps) {
+  const lang = useLocale();
   const { output, status } = item;
+  const originalName = displayName(item.file);
+  // Isolate a mixed-direction filename inside RTL labels without changing the downloaded name.
+  const labelName = (name: string) => rtl() ? `\u2068${name}\u2069` : name;
   const working = status === "queued" || status === "processing";
   const saved = output ? percentSaved(item.file.size, output.blob.size) : 0;
   const resized = output && (output.width !== output.srcWidth || output.height !== output.srcHeight);
@@ -75,7 +82,7 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
       <div className="bg-checker flex size-14 items-center justify-center overflow-hidden rounded-lg border">
         {item.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- local blob preview, nothing for next/image to optimise
-          <img src={item.thumbUrl} alt="" className={cn("size-full object-cover", working && "opacity-50")} />
+          <img translate="no" src={item.thumbUrl} alt={sampleDescription(item.file)} className={cn("size-full object-cover", working && "opacity-50")} />
         ) : status === "error" || status === "cancelled" ? (
           <ImageIcon className="size-5 text-muted-foreground/60" aria-hidden="true" />
         ) : (
@@ -84,13 +91,13 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
       </div>
 
       <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
-        <p translate="no" className="truncate text-sm font-medium" title={item.name}>
-          {output && outputName ? outputName : item.name}
+        <p translate="no" className="truncate text-sm font-medium" title={originalName}>
+          <bdi dir="ltr">{output && outputName ? outputName : originalName}</bdi>
         </p>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {output ? (
             <>
-              <span className="tabular">
+              <span dir="ltr" className="tabular">
                 {FORMAT_LABEL[item.sourceFormat]} {output.srcWidth}×{output.srcHeight}
                 {" → "}
                 <span className="text-foreground">
@@ -98,35 +105,37 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
                   {resized ? ` ${output.width}×${output.height}` : ""}
                 </span>
               </span>
-              {output.quality !== null && <Tag>Q{output.quality}</Tag>}
-              {output.colors !== null && <Tag>{output.colors} colours</Tag>}
+              {output.quality !== null && <Tag><span translate="no">{t("Q{quality}", { quality: output.quality })}</span></Tag>}
+              {output.colors !== null && <Tag><span translate="no">{colourCount(output.colors)}</span></Tag>}
               {output.keptOriginal && <Tag>Already optimised</Tag>}
               {output.targetMet === false && <Tag tone="warn">Over target</Tag>}
               {outdated && !working && <Tag tone="warn">Old settings</Tag>}
             </>
           ) : (
-            <span>
-              {FORMAT_LABEL[item.sourceFormat]} · {formatBytes(item.file.size)}
+            <span dir="ltr" translate="no">
+              {FORMAT_LABEL[item.sourceFormat]} · <bdi>{formatBytes(item.file.size, lang)}</bdi>
             </span>
           )}
           {status === "queued" && <span>Waiting…</span>}
-          {status === "processing" && <span>Compressing… {Math.round(item.progress * 100)}%</span>}
+          {status === "processing" && (
+            <span translate="no">{t("Compressing… {percent}%", { percent: Math.round(item.progress * 100) })}</span>
+          )}
           {status === "cancelled" && <Tag>Cancelled</Tag>}
         </div>
         {status === "error" && (
-          <p className="flex items-start gap-1.5 text-xs text-destructive" role="alert">
+          <p translate="no" className="flex items-start gap-1.5 text-xs text-destructive" role="alert">
             <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {item.error}
+            {imageError(item.error)}
           </p>
         )}
       </div>
 
-      <div className="col-start-2 flex items-center gap-3 sm:col-start-3 sm:justify-end">
+      <div translate="no" className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-start-3 sm:justify-end">
         {output && (
           <>
-            <div className="text-right text-xs leading-tight tabular">
-              <div className="text-muted-foreground line-through decoration-muted-foreground/40">{formatBytes(item.file.size)}</div>
-              <div className="text-sm font-semibold text-foreground">{formatBytes(output.blob.size)}</div>
+            <div className="text-end text-xs leading-tight tabular">
+              <div className="text-muted-foreground line-through decoration-muted-foreground/40">{formatBytes(item.file.size, lang)}</div>
+              <div className="text-sm font-semibold text-foreground">{formatBytes(output.blob.size, lang)}</div>
             </div>
             <span
               className={cn(
@@ -135,9 +144,10 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
                 saved === 0 && "bg-muted text-muted-foreground",
                 saved < 0 && "bg-amber-500/15 text-amber-700 dark:text-amber-300",
               )}
-              aria-label={saved >= 0 ? `${saved} percent smaller` : `${-saved} percent larger`}
+              dir="ltr"
+              aria-label={saved >= 0 ? t("{percent} percent smaller", { percent: saved }) : t("{percent} percent larger", { percent: -saved })}
             >
-              {saved > 0 ? `−${saved}%` : saved < 0 ? `+${-saved}%` : "0%"}
+              {saved > 0 ? "−" : saved < 0 ? "+" : ""}{formatPercent(Math.abs(saved), lang)}
             </span>
           </>
         )}
@@ -151,23 +161,23 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
         ) : (
           <>
             {(status === "error" || status === "cancelled" || outdated) && (
-              <IconAction label={status === "error" ? "Try again" : "Compress with current settings"} onClick={() => onRetry(item.id)}>
+              <IconAction label={status === "error" ? t("Try again") : t("Compress with current settings")} onClick={() => onRetry(item.id)}>
                 <RotateCw />
               </IconAction>
             )}
             {output && (
               <>
-                <IconAction label="Compare before and after" onClick={() => onCompare(item.id)}>
+                <IconAction label={t("Compare before and after")} onClick={() => onCompare(item.id)}>
                   <SplitSquareHorizontal />
                 </IconAction>
-                <IconAction label={`Download ${outputName ?? item.name}`} onClick={() => onDownload(item.id)} className="text-brand hover:text-brand">
+                <IconAction label={t("Download {name}", { name: labelName(outputName ?? originalName) })} onClick={() => onDownload(item.id)} className="text-brand hover:text-brand">
                   <Download />
                 </IconAction>
               </>
             )}
           </>
         )}
-        <IconAction label={`Remove ${item.name}`} onClick={() => onRemove(item.id)}>
+        <IconAction label={t("Remove {name}", { name: labelName(originalName) })} onClick={() => onRemove(item.id)}>
           {working ? <X /> : <Trash2 />}
         </IconAction>
       </div>
@@ -175,7 +185,9 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
       {working && (
         <Progress
           value={status === "processing" ? item.progress * 100 : 0}
-          aria-label={`Progress for ${item.name}`}
+          translate="no"
+          aria-label={t("Progress for {name}", { name: labelName(originalName) })}
+          getValueLabel={(value) => formatPercent(Math.round(value), lang)}
           className="absolute inset-x-0 bottom-0 h-0.5 rounded-none [&_[data-slot=progress-indicator]]:bg-brand"
         />
       )}

@@ -43,8 +43,8 @@ function reducer(items: BatchItem[], action: Action): BatchItem[] {
 
 export interface AddResult {
   added: number;
-  unsupported: string[];
-  tooLarge: string[];
+  unsupported: File[];
+  tooLarge: File[];
   duplicates: number;
 }
 
@@ -157,9 +157,9 @@ export function useBatch(settings: Settings) {
       for (const file of files) {
         const sourceFormat = detectSourceFormat(file);
         if (!sourceFormat || file.size === 0) {
-          result.unsupported.push(file.name);
+          result.unsupported.push(file);
         } else if (file.size > MAX_FILE_BYTES) {
-          result.tooLarge.push(file.name);
+          result.tooLarge.push(file);
         } else if (known.has(fingerprint(file))) {
           result.duplicates += 1;
         } else {

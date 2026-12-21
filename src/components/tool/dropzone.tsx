@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ClipboardPaste, FolderOpen, ImagePlus, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/use-locale";
 import { ACCEPT_ATTR } from "@/lib/image/formats";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ export function filesFromDataTransfer(data: DataTransfer | null): File[] {
 }
 
 export function Dropzone({ onFiles, onSamples, onPaste, compact = false, className }: DropzoneProps) {
+  const lang = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -68,10 +70,13 @@ export function Dropzone({ onFiles, onSamples, onPaste, compact = false, classNa
       />
       {compact ? (
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-between">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <ImagePlus className="size-4 text-brand" aria-hidden="true" />
-            Drop more images here, or paste with <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">Ctrl</kbd>
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">V</kbd>
+          <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+            <ImagePlus className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            <span className="wrap-anywhere">Drop more images here, or paste with</span>
+            <span dir="ltr" className="inline-flex shrink-0 gap-1">
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">{lang === "de" ? "Strg" : "Ctrl"}</kbd>
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">V</kbd>
+            </span>
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {onPaste && (
@@ -101,7 +106,7 @@ export function Dropzone({ onFiles, onSamples, onPaste, compact = false, classNa
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button size="lg" className="h-10 bg-brand px-4 text-brand-foreground hover:bg-brand/90" onClick={open}>
+            <Button size="lg" className="h-auto min-h-10 max-w-full bg-brand px-4 py-1 whitespace-normal text-brand-foreground hover:bg-brand/90" onClick={open}>
               <FolderOpen /> Choose images
             </Button>
             {onPaste && (

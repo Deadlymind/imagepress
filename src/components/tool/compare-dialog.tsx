@@ -4,8 +4,11 @@ import { useState } from "react";
 import { ChevronsLeftRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatBytes, percentSaved } from "@/lib/format";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { colourCount, formatBytes, formatPercent, percentSaved } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
+import { displayName } from "@/lib/image/samples";
 import type { BatchItem } from "@/lib/image/types";
 
 interface CompareDialogProps {
@@ -18,6 +21,7 @@ interface CompareDialogProps {
 }
 
 export function CompareDialog({ item, originalUrl, outputName, onClose, onDownload }: CompareDialogProps) {
+  const lang = useLocale();
   const output = item?.output;
   const open = Boolean(item && output && item.url && originalUrl);
   const saved = item && output ? percentSaved(item.file.size, output.blob.size) : 0;
@@ -27,7 +31,7 @@ export function CompareDialog({ item, originalUrl, outputName, onClose, onDownlo
         {item && output && item.url && originalUrl && (
           <>
             <DialogHeader>
-              <DialogTitle translate="no" className="truncate pr-8 font-heading">{outputName ?? item.name}</DialogTitle>
+              <DialogTitle translate="no" className="truncate pr-8 font-heading"><bdi dir="ltr">{outputName ?? displayName(item.file)}</bdi></DialogTitle>
               <DialogDescription>
                 Drag the handle, or use the arrow keys, to wipe between the original and the compressed image.
               </DialogDescription>
@@ -37,28 +41,28 @@ export function CompareDialog({ item, originalUrl, outputName, onClose, onDownlo
               beforeUrl={originalUrl}
               afterUrl={item.url}
               aspect={output.width / output.height}
-              beforeLabel={`Original · ${formatBytes(item.file.size)}`}
-              afterLabel={`Compressed · ${formatBytes(output.blob.size)}`}
+              beforeLabel={t("Original · {size}", { size: formatBytes(item.file.size, lang) })}
+              afterLabel={t("Compressed · {size}", { size: formatBytes(output.blob.size, lang) })}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 <div>
                   <dt className="text-xs text-muted-foreground">Original</dt>
-                  <dd className="tabular">
-                    {FORMAT_LABEL[item.sourceFormat]} · {output.srcWidth}×{output.srcHeight} · {formatBytes(item.file.size)}
+                  <dd translate="no" className="tabular">
+                    <bdi dir="ltr">{FORMAT_LABEL[item.sourceFormat]} · {output.srcWidth}×{output.srcHeight}</bdi> · <bdi>{formatBytes(item.file.size, lang)}</bdi>
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Compressed</dt>
-                  <dd className="tabular">
-                    {FORMAT_LABEL[output.format]} · {output.width}×{output.height} · {formatBytes(output.blob.size)}
-                    {output.quality !== null ? ` · quality ${output.quality}` : ""}
-                    {output.colors !== null ? ` · ${output.colors} colours` : ""}
+                  <dd translate="no" className="tabular">
+                    <bdi dir="ltr">{FORMAT_LABEL[output.format]} · {output.width}×{output.height}</bdi> · <bdi>{formatBytes(output.blob.size, lang)}</bdi>
+                    {output.quality !== null && <> · {t("quality {quality}", { quality: output.quality })}</>}
+                    {output.colors !== null && <> · {colourCount(output.colors)}</>}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{saved >= 0 ? "Saved" : "Larger by"}</dt>
-                  <dd className="font-semibold tabular">{Math.abs(saved)}%</dd>
+                  <dd translate="no" className="font-semibold tabular">{formatPercent(Math.abs(saved), lang)}</dd>
                 </div>
               </dl>
               <Button className="bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => onDownload(item.id)}>
@@ -86,6 +90,7 @@ interface CompareSliderProps {
  * dragging, touch and keyboard control without custom event handling.
  */
 export function CompareSlider({ beforeUrl, afterUrl, aspect, beforeLabel, afterLabel }: CompareSliderProps) {
+  useLocale();
   const [position, setPosition] = useState(50);
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.5;
   return (
@@ -103,21 +108,25 @@ export function CompareSlider({ beforeUrl, afterUrl, aspect, beforeLabel, afterL
         draggable={false}
       />
       {/* eslint-enable @next/next/no-img-element */}
-      <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/65 px-2 py-1 text-xs font-medium text-white">
+      <span translate="no" className="pointer-events-none absolute top-2 left-2 max-w-[46%] rounded-md bg-black/65 px-2 py-1 text-xs font-medium wrap-anywhere text-white">
         {beforeLabel}
       </span>
-      <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-brand px-2 py-1 text-xs font-medium text-brand-foreground">
+      <span translate="no" className="pointer-events-none absolute top-2 right-2 max-w-[46%] rounded-md bg-brand px-2 py-1 text-xs font-medium wrap-anywhere text-brand-foreground">
         {afterLabel}
       </span>
       <input
         type="range"
+        dir="ltr"
         min={0}
         max={100}
         step={0.5}
         value={position}
         onChange={(e) => setPosition(Number(e.target.value))}
-        aria-label="Comparison position"
-        aria-valuetext={`${Math.round(position)}% original, ${Math.round(100 - position)}% compressed`}
+        translate="no"
+        aria-label={t("Comparison position")}
+        aria-valuetext={t("{original}% original, {compressed}% compressed", {
+          original: Math.round(position), compressed: Math.round(100 - position),
+        })}
         className="peer absolute inset-0 z-10 size-full cursor-ew-resize opacity-0"
       />
       <div

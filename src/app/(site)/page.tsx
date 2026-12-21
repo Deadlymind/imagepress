@@ -21,6 +21,7 @@ import {
   WandSparkles,
   Zap,
 } from "lucide-react";
+import { ExampleBatch } from "@/components/landing/example-batch";
 import { HeroDropzone } from "@/components/landing/hero-dropzone";
 import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
@@ -47,13 +48,6 @@ const steps = [
   { icon: Download, title: "Download", text: "Save single images, or everything as one ZIP. Your originals stay untouched." },
 ];
 
-/** Illustrative numbers for the hero graphic; real results depend on the images. */
-const pressed = [
-  { name: "team-photo.jpg", to: "team-photo-min.webp", before: "4.8 MB", after: "412 KB", pct: 91, width: 9 },
-  { name: "screenshot.png", to: "screenshot-min.png", before: "1.2 MB", after: "318 KB", pct: 73, width: 27 },
-  { name: "logo.svg", to: "logo-min.png", before: "38 KB", after: "21 KB", pct: 45, width: 55 },
-];
-
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
@@ -66,7 +60,7 @@ const jsonLd = {
   featureList: features.map((f) => f.title),
 };
 
-const brandButton = "h-11 bg-brand px-5 text-base text-brand-foreground hover:bg-brand/90";
+const brandButton = "h-auto min-h-11 max-w-full bg-brand px-5 py-2 text-center text-base whitespace-normal text-brand-foreground hover:bg-brand/90";
 
 export default function HomePage() {
   return (
@@ -94,7 +88,7 @@ export default function HomePage() {
                   Compress images <ArrowRight />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="h-11 px-5 text-base">
+              <Button asChild size="lg" variant="outline" className="h-auto min-h-11 max-w-full px-5 py-2 text-center text-base whitespace-normal">
                 <Link href="/compress/?sample=1">Try with sample images</Link>
               </Button>
             </div>
@@ -129,31 +123,7 @@ export default function HomePage() {
               Not convinced by a number? Open the before and after slider and inspect the pixels.
             </p>
           </div>
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm" role="img" aria-label="Example: three images compressed by 91, 73 and 45 percent">
-            <div className="flex items-center justify-between border-b bg-muted/50 px-4 py-2.5 text-xs">
-              <span className="font-medium">Example batch</span>
-              <span className="rounded-full bg-brand-soft px-2 py-0.5 font-medium text-brand">6.0 MB → 751 KB</span>
-            </div>
-            <ul className="divide-y">
-              {pressed.map((row) => (
-                <li key={row.name} className="space-y-2 px-4 py-3.5">
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="truncate font-mono text-[13px]">{row.to}</span>
-                    <span className="shrink-0 font-mono text-xs font-semibold text-emerald-700 tabular dark:text-emerald-300">−{row.pct}%</span>
-                  </div>
-                  <div className="bg-hatch h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-brand" style={{ width: `${row.width}%` }} />
-                  </div>
-                  <div className="flex justify-between text-xs text-muted-foreground tabular">
-                    <span>{row.name}</span>
-                    <span>
-                      <span className="line-through decoration-muted-foreground/40">{row.before}</span> → <span className="text-foreground">{row.after}</span>
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ExampleBatch />
         </div>
       </section>
 

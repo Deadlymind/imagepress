@@ -1,8 +1,16 @@
+import { t } from "@/i18n";
 import { OUTPUT_EXT } from "./formats";
+import { DEFAULT_SETTINGS } from "./settings";
 import type { NamingSettings, OutputFormat } from "./types";
 
 // Characters that are not allowed in file names on Windows, macOS or Linux.
 const ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/g;
+
+/** Localize an untouched suggestion only. Even a typed literal "-min" belongs to the user. */
+export function displayNaming(naming: NamingSettings, lang: string): NamingSettings {
+  if (lang === "en" || naming !== DEFAULT_SETTINGS.naming) return naming;
+  return { ...naming, text: t("-min") };
+}
 
 export function cleanNamePart(text: string): string {
   return text.replace(ILLEGAL, "").slice(0, 40);
@@ -11,7 +19,7 @@ export function cleanNamePart(text: string): string {
 function splitName(name: string): string {
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
-  return stem.replace(ILLEGAL, "_").trim() || "image";
+  return stem.replace(ILLEGAL, "_").trim() || t("image");
 }
 
 /** Builds the download name for one image, e.g. `photo.png` → `photo-min.webp`. */
@@ -19,7 +27,7 @@ export function outputName(originalName: string, format: OutputFormat, naming: N
   const stem = splitName(originalName);
   const text = cleanNamePart(naming.text);
   const named = naming.mode === "suffix" ? `${stem}${text}` : naming.mode === "prefix" ? `${text}${stem}` : stem;
-  return `${named || "image"}.${OUTPUT_EXT[format]}`;
+  return `${named}.${OUTPUT_EXT[format]}`;
 }
 
 /** Makes names unique inside one ZIP by appending ` (2)`, ` (3)`… to repeats. */

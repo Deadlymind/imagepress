@@ -6,10 +6,12 @@ import { Ban, Download, FileArchive, ImageDown, Loader2, RefreshCw, ShieldCheck,
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { formatBytes, percentSaved, plural } from "@/lib/format";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { formatBytes, percentSaved } from "@/lib/format";
 import { buildZip, downloadBlob } from "@/lib/image/download";
-import { outputName, uniqueNames } from "@/lib/image/naming";
-import { loadSamples } from "@/lib/image/samples";
+import { displayNaming, outputName, uniqueNames } from "@/lib/image/naming";
+import { displayName, loadSamples, pastedImage } from "@/lib/image/samples";
 import { detectEncoderSupport } from "@/lib/image/support";
 import type { EncoderSupport } from "@/lib/image/types";
 import { takePendingFiles } from "@/lib/pending-files";
@@ -20,12 +22,32 @@ import { SettingsPanel } from "./settings-panel";
 import { useBatch } from "./use-batch";
 import { useSettings } from "./use-settings";
 
-let pastedCount = 0;
+// Sonner renders outside Workspace. Its messages subscribe independently so
+// a locale loaded just after a paste or drop also updates the active toast.
+function BatchNotice({ kind, count }: { kind: "unsupported" | "tooLarge" | "zip"; count: number }) {
+  useLocale();
+  const message = kind === "unsupported"
+    ? plural(count, "{count} file skipped: not a supported image", "{count} files skipped: not a supported image")
+    : kind === "tooLarge"
+      ? plural(count, "{count} file skipped: larger than 100 MB", "{count} files skipped: larger than 100 MB")
+      : plural(count, "ZIP with {count} image is ready", "ZIP with {count} images is ready");
+  return <span translate="no">{message}</span>;
+}
 
-function pastedName(type: string): string {
-  const ext = type === "image/jpeg" ? "jpg" : type === "image/svg+xml" ? "svg" : type.split("/")[1] || "png";
-  pastedCount += 1;
-  return `pasted-${pastedCount}.${ext}`;
+function ArchiveSize({ bytes }: { bytes: number }) {
+  const lang = useLocale();
+  return <bdi translate="no">{formatBytes(bytes, lang)}</bdi>;
+}
+
+function notifySkipped(kind: "unsupported" | "tooLarge", files: File[]) {
+  if (!files.length) return;
+  // Store only the names in the toast, never references to large rejected files.
+  const names = files.slice(0, 3).map(displayName);
+  toast.error(<BatchNotice kind={kind} count={files.length} />, {
+    description: <span translate="no">{names.map((name, index) => (
+      <span key={index}>{index > 0 && ", "}<bdi>{name}</bdi></span>
+    ))}{files.length > names.length && "…"}</span>,
+  });
 }
 
 function isEditable(target: EventTarget | null): boolean {
@@ -33,6 +55,7 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 export function Workspace() {
+  const lang = useLocale();
   const [settings, setSettings] = useSettings();
   const { items, currentKey, addFiles, applySettings, retry, cancel, cancelAll, remove, clear } = useBatch(settings);
   const [support, setSupport] = useState<EncoderSupport | null>(null);
@@ -56,16 +79,8 @@ export function Workspace() {
     async (files: File[]) => {
       const result = await addFiles(files);
       const skipped = result.unsupported.length + result.tooLarge.length;
-      if (result.unsupported.length > 0) {
-        toast.error(`${plural(result.unsupported.length, "file")} skipped: not a supported image`, {
-          description: <bdi translate="no">{result.unsupported.slice(0, 3).join(", ") + (result.unsupported.length > 3 ? "…" : "")}</bdi>,
-        });
-      }
-      if (result.tooLarge.length > 0) {
-        toast.error(`${plural(result.tooLarge.length, "file")} skipped: larger than 100 MB`, {
-          description: <bdi translate="no">{result.tooLarge.slice(0, 3).join(", ") + (result.tooLarge.length > 3 ? "…" : "")}</bdi>,
-        });
-      }
+      notifySkipped("unsupported", result.unsupported);
+      notifySkipped("tooLarge", result.tooLarge);
       if (result.duplicates > 0 && result.added === 0 && skipped === 0) {
         toast.info(result.duplicates === 1 ? "That image is already in the list." : "Those images are already in the list.");
       }
@@ -125,7 +140,7 @@ export function Workspace() {
       if (isEditable(e.target)) return;
       e.preventDefault();
       // Screenshots arrive as a generic "image.png"; give each paste its own name.
-      void add(files.map((file) => (/^image\.\w+$/i.test(file.name) ? new File([file], pastedName(file.type), { type: file.type }) : file)));
+      void add(files.map((file) => (/^image\.\w+$/i.test(file.name) ? pastedImage(file) : file)));
     };
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragleave", onLeave);
@@ -151,7 +166,7 @@ export function Workspace() {
       for (const entry of await navigator.clipboard.read()) {
         const type = entry.types.find((t) => t.startsWith("image/"));
         if (!type) continue;
-        files.push(new File([await entry.getType(type)], pastedName(type), { type }));
+        files.push(pastedImage(await entry.getType(type)));
       }
       if (files.length === 0) toast.info("There is no image on the clipboard.");
       else await add(files);
@@ -163,9 +178,10 @@ export function Workspace() {
   /** Download names for every finished image, unique within the batch. */
   const names = useMemo(() => {
     const done = items.filter((item) => item.output);
-    const unique = uniqueNames(done.map((item) => outputName(item.name, item.output!.format, settings.naming)));
+    const naming = displayNaming(settings.naming, lang);
+    const unique = uniqueNames(done.map((item) => outputName(displayName(item.file), item.output!.format, naming)));
     return new Map(done.map((item, index) => [item.id, unique[index]]));
-  }, [items, settings.naming]);
+  }, [items, settings.naming, lang]);
 
   const totals = useMemo(() => {
     let before = 0;
@@ -189,7 +205,7 @@ export function Workspace() {
   const download = useCallback(
     (id: string) => {
       const item = items.find((i) => i.id === id);
-      if (item?.output) downloadBlob(item.output.blob, names.get(id) ?? item.name);
+      if (item?.output) downloadBlob(item.output.blob, names.get(id) ?? displayName(item.file));
     },
     [items, names],
   );
@@ -203,9 +219,10 @@ export function Workspace() {
     }
     setZipping(true);
     try {
-      const zip = await buildZip(done.map((item) => ({ name: names.get(item.id) ?? item.name, blob: item.output!.blob })));
-      downloadBlob(zip, `imagepress-${done.length}-images.zip`);
-      toast.success(`ZIP with ${done.length} images is ready`, { description: formatBytes(zip.size) });
+      const archiveName = t("imagepress-{count}-images.zip", { count: done.length });
+      const zip = await buildZip(done.map((item) => ({ name: names.get(item.id) ?? displayName(item.file), blob: item.output!.blob })));
+      downloadBlob(zip, archiveName);
+      toast.success(<BatchNotice kind="zip" count={done.length} />, { description: <ArchiveSize bytes={zip.size} /> });
     } catch {
       toast.error("The ZIP file could not be created. Try downloading the images one by one.");
     } finally {
@@ -269,25 +286,27 @@ export function Workspace() {
                 <div className="min-w-0">
                   <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Batch total</p>
                   {totals.done > 0 ? (
-                    <p className="mt-0.5 font-heading text-2xl font-bold tracking-tight tabular">
-                      <span className="text-muted-foreground">{formatBytes(totals.before)}</span>
+                    <p translate="no" dir="ltr" className="mt-0.5 font-heading text-2xl font-bold tracking-tight tabular">
+                      <bdi className="text-muted-foreground">{formatBytes(totals.before, lang)}</bdi>
                       <span className="mx-2 text-muted-foreground/60">→</span>
-                      {formatBytes(totals.after)}
+                      <bdi>{formatBytes(totals.after, lang)}</bdi>
                     </p>
                   ) : (
                     <p className="mt-0.5 font-heading text-2xl font-bold tracking-tight">Working…</p>
                   )}
-                  <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
-                    {totals.done} of {plural(items.length, "image")} done
+                  <p translate="no" className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
+                    {plural(items.length, "{done} of {count} image done", "{done} of {count} images done", { done: totals.done })}
                     {totals.done > 0 && (
                       <>
                         {" · "}
                         {totals.after <= totals.before ? (
                           <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                            saved {formatBytes(totals.before - totals.after)} ({saved}%)
+                            {t("saved {size} ({percent}%)", { size: formatBytes(totals.before - totals.after, lang), percent: saved })}
                           </span>
                         ) : (
-                          <span className="font-medium text-amber-700 dark:text-amber-300">{Math.max(1, -saved)}% larger than the originals</span>
+                          <span className="font-medium text-amber-700 dark:text-amber-300">
+                            {t("{percent}% larger than the originals", { percent: Math.max(1, -saved) })}
+                          </span>
                         )}
                       </>
                     )}
@@ -303,12 +322,12 @@ export function Workspace() {
                     <Trash2 /> Clear
                   </Button>
                   <Button
-                    className="bg-brand text-brand-foreground hover:bg-brand/90"
+                    className="h-auto min-h-8 max-w-full bg-brand py-1 whitespace-normal text-brand-foreground hover:bg-brand/90"
                     disabled={totals.done === 0 || zipping}
                     onClick={() => void downloadAll()}
                   >
                     {zipping ? <Loader2 className="animate-spin" /> : totals.done > 1 ? <FileArchive /> : <Download />}
-                    {totals.done > 1 ? `Download ZIP (${totals.done})` : "Download"}
+                    <span translate="no">{totals.done > 1 ? t("Download ZIP ({count})", { count: totals.done }) : t("Download")}</span>
                   </Button>
                 </div>
               </div>
@@ -316,7 +335,10 @@ export function Workspace() {
                 <div
                   className="bg-hatch mt-4 h-2.5 overflow-hidden rounded-full bg-muted"
                   role="img"
-                  aria-label={`Compressed files are ${Math.round((totals.after / Math.max(1, totals.before)) * 100)}% of the original size`}
+                  translate="no"
+                  aria-label={t("Compressed files are {percent}% of the original size", {
+                    percent: Math.round((totals.after / Math.max(1, totals.before)) * 100),
+                  })}
                 >
                   <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${ratio}%` }} />
                 </div>
@@ -326,8 +348,8 @@ export function Workspace() {
 
           {hasItems && !settings.live && totals.outdated > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-              <span>
-                Settings changed. {plural(totals.outdated, "image")} still {totals.outdated === 1 ? "uses" : "use"} the old ones.
+              <span translate="no">
+                {plural(totals.outdated, "Settings changed. {count} image still uses the old ones.", "Settings changed. {count} images still use the old ones.")}
               </span>
               <Button size="sm" onClick={applySettings}>
                 <RefreshCw /> Apply settings

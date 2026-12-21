@@ -9,8 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { formatPercent, formatSize } from "@/lib/format";
 import { supportedFormat } from "@/lib/image/formats";
-import { cleanNamePart, outputName } from "@/lib/image/naming";
+import { cleanNamePart, displayNaming, outputName } from "@/lib/image/naming";
 import { colorsForQuality } from "@/lib/image/pipeline";
 import { DEFAULT_SETTINGS, LIMITS, PRESETS, applyPreset } from "@/lib/image/settings";
 import type {
@@ -57,7 +60,8 @@ function Segmented<T extends string>({
       aria-label={label}
       className={cn("grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1", className)}
       onKeyDown={(e) => {
-        const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        const right = rtl() ? -1 : 1;
+        const step = e.key === "ArrowRight" ? right : e.key === "ArrowLeft" ? -right : e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
         if (!step) return;
         e.preventDefault();
         const index = options.findIndex((o) => o.value === value);
@@ -78,7 +82,7 @@ function Segmented<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-md px-2 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "min-w-0 rounded-md px-1 py-1.5 text-[13px] font-medium wrap-anywhere transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               selected ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -89,6 +93,9 @@ function Segmented<T extends string>({
     </div>
   );
 }
+
+// Arabic, Persian, Devanagari and Bengali keyboards can enter native decimal digits.
+const nativeDigits = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹०१२३४५६७८९০১২৩৪৫৬৭৮৯";
 
 /** Number input that lets the user type freely and commits valid values as they go. */
 function NumberField({
@@ -114,7 +121,7 @@ function NumberField({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <div className="relative">
+    <div className="relative" dir="ltr">
       <Input
         id={id}
         type="text"
@@ -125,7 +132,9 @@ function NumberField({
         value={draft ?? (value === null ? "" : String(value))}
         className={cn("tabular", suffix && "pr-9")}
         onChange={(e) => {
-          const text = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+          const text = e.target.value
+            .replace(/[٠-٩۰-۹०-९০-৯]/g, (digit) => String(nativeDigits.indexOf(digit) % 10))
+            .replace(/[^0-9]/g, "").slice(0, 6);
           setDraft(text);
           if (text === "") {
             if (allowEmpty) onCommit(null);
@@ -169,6 +178,10 @@ interface SettingsPanelProps {
 }
 
 export function SettingsPanel({ settings, onChange, support, className }: SettingsPanelProps) {
+  const lang = useLocale();
+  const direction = rtl() ? "rtl" : "ltr";
+  const naming = displayNaming(settings.naming, lang);
+  const previewName = t("photo.png");
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
 
@@ -190,6 +203,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
   const mayWritePng = shownFormat === "png" || shownFormat === "original";
   const mayWriteJpeg = shownFormat === "jpeg" || shownFormat === "original";
   const { resize } = settings;
+  const scale = Math.min(resize.percent, resize.upscale ? 400 : 100);
   const previewFormat = shownFormat === "original" ? "png" : shownFormat;
   const dim = LIMITS.dimension;
 
@@ -207,7 +221,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
                 aria-pressed={active}
                 onClick={() => onChange((prev) => applyPreset(prev, preset.id))}
                 className={cn(
-                  "rounded-xl border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "min-w-0 rounded-xl border p-2.5 text-start wrap-anywhere transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active ? "border-brand bg-brand-soft/70" : "hover:border-brand/40 hover:bg-muted/60",
                 )}
               >
@@ -228,8 +242,10 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           <p className="text-xs text-muted-foreground">Each image keeps its format. GIF, BMP and SVG are saved as PNG.</p>
         )}
         {support && !support.avif && (
-          <p className="text-xs text-muted-foreground">
-            This browser cannot write AVIF{support.webp ? "" : " or WebP"}, so {support.webp ? "it is" : "they are"} not offered.
+          <p translate="no" className="text-xs text-muted-foreground">
+            {support.webp
+              ? t("This browser cannot write AVIF, so it is not offered.")
+              : t("This browser cannot write AVIF or WebP, so they are not offered.")}
           </p>
         )}
       </Section>
@@ -260,9 +276,9 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
               onValueChange={([quality]) => patch({ quality })}
               className="[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-track]]:h-1.5"
             />
-            <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>Smaller file</span>
-              <span>Better picture</span>
+            <div dir="ltr" className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+              <span dir="auto">Smaller file</span>
+              <span dir="auto">Better picture</span>
             </div>
           </div>
         ) : (
@@ -274,7 +290,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
                 value={settings.targetKB}
                 min={LIMITS.targetKB.min}
                 max={LIMITS.targetKB.max}
-                suffix="KB"
+                suffix={t("KB")}
                 onCommit={(targetKB) => targetKB !== null && patch({ targetKB })}
               />
             </div>
@@ -290,7 +306,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
                     settings.targetKB === kb ? "border-brand bg-brand-soft text-brand" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {kb >= 1000 ? `${kb / 1000} MB` : `${kb} KB`}
+                  <bdi translate="no">{kb >= 1000 ? formatSize(kb / 1000, "MB", 0, lang) : formatSize(kb, "KB", 0, lang)}</bdi>
                 </button>
               ))}
             </div>
@@ -314,14 +330,14 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
               <Label htmlFor={id("png-colors")} className="text-[13px]">
                 Reduce PNG colours
               </Label>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {settings.pngReduceColors
+              <p translate="no" className="mt-0.5 text-xs text-muted-foreground">
+                {t(settings.pngReduceColors
                   ? settings.mode === "quality"
                     ? settings.quality >= 100
                       ? "Quality 100 keeps PNG lossless."
                       : `Up to ${colorsForQuality(settings.quality)} colours at this quality. Much smaller files.`
                     : "Uses as many colours as fit under the target."
-                  : "PNG stays lossless, so savings are modest."}
+                  : "PNG stays lossless, so savings are modest.")}
               </p>
             </div>
             <Switch id={id("png-colors")} checked={settings.pngReduceColors} onCheckedChange={(pngReduceColors) => patch({ pngReduceColors })} />
@@ -330,8 +346,8 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
       </Section>
 
       <Section title="Resize">
-        <Select value={resize.mode} onValueChange={(mode) => patchResize({ mode: mode as ResizeMode })}>
-          <SelectTrigger className="w-full" aria-label="Resize mode">
+        <Select dir={direction} value={resize.mode} onValueChange={(mode) => patchResize({ mode: mode as ResizeMode })}>
+          <SelectTrigger className="w-full min-w-0 whitespace-normal text-start data-[size=default]:h-auto" aria-label="Resize mode">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -378,15 +394,16 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <Label htmlFor={id("percent")}>Scale</Label>
-              <span className="font-mono text-sm tabular">{Math.min(resize.percent, resize.upscale ? 400 : 100)}%</span>
+              <span translate="no" className="font-mono text-sm tabular">{formatPercent(scale, lang)}</span>
             </div>
             <Slider
               id={id("percent")}
               aria-label="Scale percentage"
+              aria-valuetext={formatPercent(scale, lang)}
               min={5}
               max={resize.upscale ? 400 : 100}
               step={5}
-              value={[Math.min(resize.percent, resize.upscale ? 400 : 100)]}
+              value={[scale]}
               onValueChange={([percent]) => patchResize({ percent })}
               className="[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-track]]:h-1.5"
             />
@@ -473,12 +490,13 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
       </Section>
 
       <Section title="File names">
-        <div className="grid grid-cols-[7.5rem_1fr] gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Select
+            dir={direction}
             value={settings.naming.mode}
-            onValueChange={(mode) => onChange((prev) => ({ ...prev, naming: { ...prev.naming, mode: mode as NamingMode } }))}
+            onValueChange={(mode) => onChange((prev) => ({ ...prev, naming: { ...displayNaming(prev.naming, lang), mode: mode as NamingMode } }))}
           >
-            <SelectTrigger className="w-full" aria-label="Naming pattern">
+            <SelectTrigger className="w-full min-w-0 whitespace-normal text-start data-[size=default]:h-auto" aria-label="Naming pattern">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -489,7 +507,8 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           </Select>
           <Input
             aria-label="Text to add to file names"
-            value={settings.naming.text}
+            dir="auto"
+            value={naming.text}
             disabled={settings.naming.mode === "none"}
             maxLength={LIMITS.namingText}
             spellCheck={false}
@@ -500,8 +519,8 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
             }}
           />
         </div>
-        <p translate="no" className="truncate font-mono text-xs text-muted-foreground">
-          photo.png → {outputName("photo.png", previewFormat, settings.naming)}
+        <p translate="no" dir="ltr" className="font-mono text-xs wrap-anywhere text-muted-foreground">
+          <bdi dir="ltr">{previewName}</bdi> → <bdi dir="ltr">{outputName(previewName, previewFormat, naming)}</bdi>
         </p>
       </Section>
 
@@ -515,7 +534,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           </div>
           <Switch id={id("live")} checked={settings.live} onCheckedChange={(live) => onChange((prev) => ({ ...prev, live }))} />
         </div>
-        <Button variant="outline" size="sm" className="w-full" onClick={() => onChange(DEFAULT_SETTINGS)}>
+        <Button variant="outline" size="sm" className="h-auto min-h-7 w-full py-1" onClick={() => onChange(DEFAULT_SETTINGS)}>
           <RotateCcw /> Reset all settings
         </Button>
       </Section>
@@ -528,6 +547,7 @@ function HexField({ value, onCommit }: { value: string; onCommit: (value: string
   return (
     <Input
       aria-label="Background colour as hex"
+      dir="ltr"
       value={draft ?? value}
       maxLength={7}
       spellCheck={false}
