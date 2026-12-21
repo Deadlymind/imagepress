@@ -84,7 +84,7 @@ const ResultRow = memo(function ResultRow({ item, outputName, outdated, onCompar
       </div>
 
       <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
-        <p className="truncate text-sm font-medium" title={item.name}>
+        <p translate="no" className="truncate text-sm font-medium" title={item.name}>
           {output && outputName ? outputName : item.name}
         </p>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

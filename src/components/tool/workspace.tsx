@@ -58,12 +58,12 @@ export function Workspace() {
       const skipped = result.unsupported.length + result.tooLarge.length;
       if (result.unsupported.length > 0) {
         toast.error(`${plural(result.unsupported.length, "file")} skipped: not a supported image`, {
-          description: result.unsupported.slice(0, 3).join(", ") + (result.unsupported.length > 3 ? "…" : ""),
+          description: <bdi translate="no">{result.unsupported.slice(0, 3).join(", ") + (result.unsupported.length > 3 ? "…" : "")}</bdi>,
         });
       }
       if (result.tooLarge.length > 0) {
         toast.error(`${plural(result.tooLarge.length, "file")} skipped: larger than 100 MB`, {
-          description: result.tooLarge.slice(0, 3).join(", ") + (result.tooLarge.length > 3 ? "…" : ""),
+          description: <bdi translate="no">{result.tooLarge.slice(0, 3).join(", ") + (result.tooLarge.length > 3 ? "…" : "")}</bdi>,
         });
       }
       if (result.duplicates > 0 && result.added === 0 && skipped === 0) {

@@ -27,7 +27,7 @@ export function CompareDialog({ item, originalUrl, outputName, onClose, onDownlo
         {item && output && item.url && originalUrl && (
           <>
             <DialogHeader>
-              <DialogTitle className="truncate pr-8 font-heading">{outputName ?? item.name}</DialogTitle>
+              <DialogTitle translate="no" className="truncate pr-8 font-heading">{outputName ?? item.name}</DialogTitle>
               <DialogDescription>
                 Drag the handle, or use the arrow keys, to wipe between the original and the compressed image.
               </DialogDescription>

@@ -500,7 +500,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
             }}
           />
         </div>
-        <p className="truncate font-mono text-xs text-muted-foreground">
+        <p translate="no" className="truncate font-mono text-xs text-muted-foreground">
           photo.png → {outputName("photo.png", previewFormat, settings.naming)}
         </p>
       </Section>
