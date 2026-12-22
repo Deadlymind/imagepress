@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportList, type Finished } from "./export";
+import { filesOf, type Finished, parcelsOf } from "./export";
 import { fillPattern, type NameFacts, safeStem, uniqueNames, unknownTokens } from "./naming";
 import { DEFAULT_SETTINGS } from "./settings";
 import type { ProcessOutput } from "./types";
@@ -61,17 +61,21 @@ describe("the list of files to save", () => {
   const photo = (change?: Partial<ProcessOutput>, original = "fjord-cabins.jpg"): Finished => ({ output: output(change), original });
 
   it("names one file per image", () => {
-    const list = exportList([photo(), photo()], "{name}-min", DEFAULT_SETTINGS.widths, "2026-12-22");
-    expect(list.files.map((file) => file.name)).toEqual(["fjord-cabins-min.webp", "fjord-cabins-min (2).webp"]);
-    expect(list.markup).toEqual([]);
+    const parcels = parcelsOf([photo(), photo()], "{name}-min", DEFAULT_SETTINGS.widths, "2026-12-22");
+    expect(filesOf(parcels).map((file) => file.name)).toEqual(["fjord-cabins-min.webp", "fjord-cabins-min (2).webp"]);
+    expect(parcels.map((parcel) => parcel.markup)).toEqual([null, null]);
   });
 
-  it("adds every width, the fallback and the markup", () => {
+  it("adds every width, the fallback and a page with the markup", async () => {
     const widths = [480, 1200].map((width) => ({ blob: blob(width), width, height: Math.round((width * 2) / 3), format: "webp" as const }));
     const fallback = { blob: blob(3), width: 800, height: 533, format: "jpeg" as const };
-    const list = exportList([photo({ widths, fallback })], "{name}", { ...DEFAULT_SETTINGS.widths, on: true, shown: 800 }, "2026-12-22");
-    expect(list.files.map((file) => file.name)).toEqual(["fjord-cabins-480w.webp", "fjord-cabins-1200w.webp", "fjord-cabins-800w.jpg"]);
-    expect(list.markup[0]).toContain("fjord-cabins-480w.webp 480w");
-    expect(list.names).toEqual(["fjord-cabins.webp"]);
+    const parcels = parcelsOf([photo({ widths, fallback })], "{name}", { ...DEFAULT_SETTINGS.widths, on: true, shown: 800 }, "2026-12-22");
+    expect(parcels[0].name).toBe("fjord-cabins.webp");
+    expect(parcels[0].markup).toContain("fjord-cabins-480w.webp 480w");
+    const files = filesOf(parcels);
+    expect(files.map((file) => file.name)).toEqual(["fjord-cabins-480w.webp", "fjord-cabins-1200w.webp", "fjord-cabins-800w.jpg", "pictures.html"]);
+    const page = await files[3].blob.text();
+    expect(page).toContain(parcels[0].markup ?? "nothing");
+    expect(page).toContain("<h2>fjord-cabins.webp</h2>");
   });
 });

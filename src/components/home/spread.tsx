@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { copy } from "@/kit";
 import { formatBytes } from "@/lib/format";
-import { exportList } from "@/lib/image/export";
+import { parcelsOf } from "@/lib/image/export";
 import { pressOnce } from "@/lib/image/press-once";
 import { loadSample, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
@@ -45,7 +45,7 @@ export function Spread() {
     };
   }, [seen]);
 
-  const [markup] = output ? exportList([{ output, original: SAMPLES[0].file }], "{name}", settings.widths, "").markup : [];
+  const markup = output ? parcelsOf([{ output, original: SAMPLES[0].file }], "{name}", settings.widths, "")[0].markup : null;
   const widest = WIDTHS[WIDTHS.length - 1];
   return (
     <section ref={section} className="spread" aria-labelledby="spread-title">

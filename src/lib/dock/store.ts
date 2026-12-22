@@ -59,7 +59,6 @@ interface Entry {
   row: Row;
   /** What the image should become. */
   key: string;
-  settings: EncodeSettings;
   /** Finished results, the newest last. */
   results: Result[];
   /** Object URLs made on demand, by blob. */
@@ -77,12 +76,15 @@ export class DockStore {
   private readonly listeners = new Set<() => void>();
   private readonly removed: string[] = [];
   private onDock = new Set<string>();
+  /** The settings of the whole dock, as last asked for. */
+  private wished: EncodeSettings | null = null;
   private support: EncoderSupport | null = null;
   private pool: Promise<Encoder> | null = null;
   private count = 0;
 
-  /** Changes with every new status or result, but not with progress. For whoever watches the whole dock. */
-  version = 0;
+  /** Goes up with every new status or result, but not with progress. */
+  private version = 0;
+  private overview: { version: number; rows: ReadonlyMap<string, Row> } | null = null;
 
   constructor(private readonly open: OpenEncoder = openPool) {}
 
@@ -102,12 +104,18 @@ export class DockStore {
   take(source: Source, id?: string): string {
     this.count += 1;
     const name = id ?? `${Date.now().toString(36)}-${this.count}`;
-    this.entries.set(name, { source, row: FRESH, key: "", settings: {} as EncodeSettings, results: [], urls: new Map() });
+    this.entries.set(name, { source, row: FRESH, key: "", results: [], urls: new Map() });
     return name;
   }
 
   source = (id: string): Source | undefined => this.entries.get(id)?.source;
   row = (id: string): Row => this.entries.get(id)?.row ?? FRESH;
+
+  /** Every row, for whoever watches the whole dock. The same object until a status or a result changes. */
+  rows = (): ReadonlyMap<string, Row> => {
+    if (this.overview?.version !== this.version) this.overview = { version: this.version, rows: new Map([...this.entries].map(([id, entry]) => [id, entry.row])) };
+    return this.overview.rows;
+  };
 
   /** An address for a picture that belongs to this image. It is given back together with the picture. */
   url(id: string, blob: Blob | null | undefined): string | undefined {
@@ -172,6 +180,7 @@ export class DockStore {
    * With `onlyNew`, images that already have a result keep it, marked as made with old settings.
    */
   want(list: readonly DockItem[], settings: EncodeSettings, onlyNew = false): void {
+    this.wished = settings;
     const now = new Set(list.map(({ id }) => id));
     for (const id of this.onDock) if (!now.has(id)) this.leave(id);
     this.onDock = now;
@@ -203,7 +212,6 @@ export class DockStore {
 
   private start(id: string, entry: Entry, settings: EncodeSettings, key: string): void {
     entry.key = key;
-    entry.settings = settings;
     const known = entry.results.find((result) => result.key === key);
     if (known) {
       entry.results = [...entry.results.filter((result) => result !== known), known];
@@ -237,10 +245,12 @@ export class DockStore {
     }
   }
 
+  /** Presses one image again, with the settings that hold now. */
   retry(id: string): void {
     const entry = this.entries.get(id);
-    if (!entry || entry.row.status === "working" || entry.row.status === "waiting") return;
-    this.start(id, entry, entry.settings, entry.key);
+    if (!entry || !this.wished || entry.row.status === "working" || entry.row.status === "waiting") return;
+    const wanted = encodeSettingsOf(this.wished, entry.own);
+    this.start(id, entry, wanted, encodeKey(wanted));
     this.tell();
   }
 

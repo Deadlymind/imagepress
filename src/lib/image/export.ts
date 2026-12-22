@@ -1,7 +1,7 @@
 /** Turns finished images into the files that are saved. */
 import { type AsyncZippable, zip } from "fflate";
 import { OUTPUT_EXT } from "./formats";
-import { pictureMarkup } from "./markup";
+import { markupPage, pictureMarkup } from "./markup";
 import { type NameFacts, fillPattern, uniqueNames } from "./naming";
 import type { ProcessOutput, WidthSettings } from "./types";
 
@@ -16,16 +16,18 @@ export interface ExportFile {
   blob: Blob;
 }
 
-export interface ExportList {
+/** What is saved for one image. */
+export interface Parcel {
+  /** The name of the pressed image itself. */
+  name: string;
+  /** That image, or its responsive set. */
   files: ExportFile[];
-  /** The name of the pressed image itself, one per image. */
-  names: string[];
-  /** The HTML of the responsive sets, one per image, or an empty list. */
-  markup: string[];
+  /** The HTML for the set. */
+  markup: string | null;
 }
 
 /** Everything that will be saved, with final names. */
-export function exportList(finished: readonly Finished[], pattern: string, widths: WidthSettings, date: string): ExportList {
+export function parcelsOf(finished: readonly Finished[], pattern: string, widths: WidthSettings, date: string): Parcel[] {
   const facts = ({ output, original }: Finished, index: number): NameFacts => ({
     original,
     number: index + 1,
@@ -38,22 +40,25 @@ export function exportList(finished: readonly Finished[], pattern: string, width
     taken: output.before?.taken?.slice(0, 10) ?? null,
   });
   const names = uniqueNames(finished.map((one, index) => `${fillPattern(pattern, facts(one, index))}.${OUTPUT_EXT[one.output.format]}`));
-  const files: ExportFile[] = [];
-  const markup: string[] = [];
-  finished.forEach(({ output }, index) => {
+  return finished.map(({ output }, index) => {
     const name = names[index];
     const stem = name.slice(0, name.lastIndexOf("."));
-    if (!output.widths.length) {
-      files.push({ name, blob: output.blob });
-      return;
-    }
+    if (!output.widths.length) return { name, files: [{ name, blob: output.blob }], markup: null };
     const set = output.widths.map((one) => ({ name: `${stem}-${one.width}w.${OUTPUT_EXT[one.format]}`, width: one.width, blob: one.blob }));
-    files.push(...set.map((one) => ({ name: one.name, blob: one.blob })));
     const fallback = output.fallback ? { name: `${stem}-${output.fallback.width}w.${OUTPUT_EXT[output.fallback.format]}`, blob: output.fallback.blob } : undefined;
-    if (fallback) files.push(fallback);
-    markup.push(pictureMarkup({ format: output.widths[0].format, files: set, fallback, width: output.width, height: output.height, shown: widths.shown }));
+    return {
+      name,
+      files: [...set.map((one) => ({ name: one.name, blob: one.blob })), ...(fallback ? [fallback] : [])],
+      markup: pictureMarkup({ format: output.widths[0].format, files: set, fallback, width: output.width, height: output.height, shown: widths.shown }),
+    };
   });
-  return { files, names, markup };
+}
+
+/** The files of several images, with a page of markup when there are responsive sets among them. */
+export function filesOf(parcels: readonly Parcel[]): ExportFile[] {
+  const sets = parcels.flatMap(({ name, markup }) => (markup ? [{ name, markup }] : []));
+  const files = parcels.flatMap((parcel) => parcel.files);
+  return sets.length ? [...files, { name: "pictures.html", blob: new Blob([markupPage(sets)], { type: "text/html" }) }] : files;
 }
 
 /** Packs files into a ZIP. Images are already compressed, so they are stored without deflating. */

@@ -94,7 +94,7 @@ describe("responsive sets", () => {
     expect(html).toContain('type="image/webp"');
     expect(html).toContain("tide%20table-480w.webp 480w,");
     expect(html).toContain('sizes="(min-width: 800px) 800px, 100vw"');
-    expect(html).toContain('<img src="tide%20table-800w.jpg" width="960" height="640" alt=""');
+    expect(html).toContain('  <img\n    src="tide%20table-800w.jpg"\n    width="960"\n    height="640"\n    alt=""');
   });
 
   it("writes a plain image without a fallback", () => {

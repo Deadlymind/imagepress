@@ -8,7 +8,7 @@
 
 /* One picture in every format, as bars on one scale. */
 .contest h2 {
-  max-width: calc(3.4em + var(--wdth) * 0.1em);
+  max-width: calc(3.8em + var(--wdth) * 0.126em);
 }
 .contest-grid {
   display: grid;
@@ -109,8 +109,11 @@
   background: var(--line);
   transition-duration: 0.2s;
 }
-.lanes :is([data-state="missing"], [data-state="failed"]) i {
+.lanes [data-state="failed"] i {
   background: none;
+}
+.lanes-note {
+  margin-block-start: 22px;
 }
 .lane-bar span {
   font-family: var(--display);

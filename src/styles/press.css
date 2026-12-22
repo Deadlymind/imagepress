@@ -14,21 +14,24 @@
   transition: none;
 }
 .press {
+  /* The length of ram that shows while the plate is up. */
+  --rest: clamp(26px, 4.4vh, 44px);
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: var(--rest) auto minmax(0, 1fr) auto;
   height: calc(100svh - var(--beam));
-  min-height: 680px;
+  min-height: 648px;
   max-height: 1080px;
   overflow: clip;
 }
 
+/* The rams slide out of the beam: they are as long as the plate can travel, and the page cuts off the rest. */
 .rams {
   position: absolute;
   z-index: 0;
   inset: 0 0 auto;
-  height: calc(var(--travel, 0px) + 2px);
+  height: calc(var(--rest) + var(--travel, 0px) + 2px);
   display: flex;
   justify-content: space-between;
   padding-inline: max(var(--side), calc(50% - var(--page) / 2));
@@ -37,14 +40,14 @@
   width: clamp(44px, 6vw, 92px);
   margin-inline: 7%;
   background: linear-gradient(to right, var(--red) 72%, var(--red-down) 72%);
-  transform: scaleY(var(--p, 0));
-  transform-origin: top;
+  transform: translateY(calc((var(--p, 0) - 1) * var(--travel, 0px)));
   transition: transform var(--settle);
 }
 
 .plate {
   position: relative;
   z-index: 3;
+  grid-row: 2;
   padding-block: clamp(22px, 3.6vh, 40px) clamp(40px, 5vh, 52px);
   border-block-end: 10px solid var(--steel-deep);
   transform: translateY(calc(var(--p, 0) * var(--travel, 0px)));
@@ -112,6 +115,9 @@
   z-index: 1;
   container-type: size;
   background: var(--steel-deep);
+  /* The photo ends where the plate presses on it. */
+  clip-path: inset(calc(var(--p, 0) * var(--travel, 0px)) 0 0 0);
+  transition: clip-path var(--settle);
 }
 .shot {
   position: absolute;
@@ -176,7 +182,7 @@
 }
 .bed-doors {
   display: grid;
-  justify-items: center;
+  text-align: center;
   gap: 8px;
 }
 
@@ -197,6 +203,7 @@
     --wide: 104;
   }
   .press {
+    --rest: 24px;
     min-height: 720px;
   }
   .press-title {

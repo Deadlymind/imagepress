@@ -7,7 +7,7 @@ import { pressOnce } from "@/lib/image/press-once";
 import { loadSample, SAMPLES, type SampleImage } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
 import { detectEncoderSupport } from "@/lib/image/support";
-import type { OutputFormat, ProcessOutput, SourceFormat } from "@/lib/image/types";
+import type { EncoderSupport, OutputFormat, ProcessOutput, SourceFormat } from "@/lib/image/types";
 import { useLocale } from "@/use-locale";
 import { useSeen } from "./use-seen";
 
@@ -16,9 +16,11 @@ const PICTURES: { id: SampleImage["id"]; source: SourceFormat; label: string; sm
   { id: "table", source: "png", label: "A screenshot", small: "/samples/tide-table.png" },
   { id: "poster", source: "svg", label: "A drawing", small: "/samples/shoal-poster.svg" },
 ];
-const FORMATS: OutputFormat[] = ["jpeg", "webp", "avif", "png"];
+/** Only what this browser can write takes part. Before that is known, the formats that every current one writes. */
+const taking = (support: EncoderSupport | null): OutputFormat[] =>
+  (["jpeg", "webp", "avif", "png"] as const).filter((format) => (format === "webp" ? support?.webp !== false : format === "avif" ? support?.avif : true));
 
-type Lane = { state: "waiting" | "failed" | "missing" } | { state: "working"; progress: number } | { state: "done"; output: ProcessOutput };
+type Lane = { state: "waiting" | "failed" } | { state: "working"; progress: number } | { state: "done"; output: ProcessOutput };
 type Lanes = Partial<Record<OutputFormat, Lane>>;
 
 /** One picture written in every format this browser knows, each pressed until it looks the same. */
@@ -29,6 +31,8 @@ export function Contest() {
   const [picture, setPicture] = useState<SampleImage["id"]>("photo");
   const [heats, setHeats] = useState<Partial<Record<SampleImage["id"], Lanes>>>({});
   const started = useRef(new Set<string>());
+  const [support, setSupport] = useState<EncoderSupport | null>(null);
+  const formats = taking(support);
 
   useEffect(() => {
     if (!seen || started.current.has(picture)) return;
@@ -38,13 +42,10 @@ export function Contest() {
     if (!known || !sample) return;
     const lane = (format: OutputFormat, value: Lane) => setHeats((all) => ({ ...all, [picture]: { ...all[picture], [format]: value } }));
     void (async () => {
-      const [file, support] = await Promise.all([loadSample(sample), detectEncoderSupport()]);
+      const [file, writes] = await Promise.all([loadSample(sample), detectEncoderSupport()]);
+      setSupport(writes);
       await Promise.all(
-        FORMATS.map(async (format) => {
-          if ((format === "webp" || format === "avif") && !support[format]) {
-            lane(format, { state: "missing" });
-            return;
-          }
+        taking(writes).map(async (format) => {
           try {
             const settings = { ...DEFAULT_SETTINGS, format, mode: "look" as const, resize: { ...DEFAULT_SETTINGS.resize, mode: "max" as const, maxWidth: 1200, maxHeight: null } };
             const output = await pressOnce(file, known.source, settings, (progress) => lane(format, { state: "working", progress }));
@@ -57,17 +58,17 @@ export function Contest() {
     })().catch(() => {
       // The sample could not be loaded: choosing the picture again tries once more.
       started.current.delete(picture);
-      for (const format of FORMATS) lane(format, { state: "failed" });
+      for (const format of taking(null)) lane(format, { state: "failed" });
     });
   }, [seen, picture]);
 
   const lanes = heats[picture] ?? {};
-  const weights = FORMATS.flatMap((format) => {
+  const weights = formats.flatMap((format) => {
     const lane = lanes[format];
     return lane?.state === "done" ? [{ format, bytes: lane.output.blob.size }] : [];
   });
   const heaviest = Math.max(1, ...weights.map((one) => one.bytes));
-  const allIn = FORMATS.every((format) => lanes[format] && !["waiting", "working"].includes(lanes[format].state));
+  const allIn = formats.every((format) => lanes[format] && !["waiting", "working"].includes(lanes[format].state));
   const best = allIn && weights.length ? weights.reduce((a, b) => (b.bytes < a.bytes ? b : a)).format : null;
 
   const detail = (lane: Lane | undefined): string => {
@@ -76,7 +77,6 @@ export function Contest() {
       const how = quality !== null ? t("Quality {quality}", { quality }) : colors !== null ? colourCount(colors) : t("Every pixel kept");
       return score === null || score >= 100 ? how : t("{how}, similarity {score}", { how, score: formatScore(score, locale) });
     }
-    if (lane?.state === "missing") return t("This browser cannot write it.");
     if (lane?.state === "failed") return t("This image could not be processed.");
     return t("On the press");
   };
@@ -101,27 +101,30 @@ export function Contest() {
               ))}
             </fieldset>
           </div>
-          <ul className="lanes" aria-label={t("Weight in each format")}>
-            {FORMATS.map((format) => {
-              const lane = lanes[format];
-              const bytes = lane?.state === "done" ? lane.output.blob.size : null;
-              const share = bytes ? bytes / heaviest : lane?.state === "working" ? lane.progress : 0;
-              return (
-                <li key={format} data-state={lane?.state ?? "waiting"} data-best={best === format || undefined} style={{ "--share": share } as CSSProperties}>
-                  <p className="lane-name">
-                    <strong translate="no">{FORMAT_LABEL[format]}</strong>
-                    <small className="nums">{detail(lane)}</small>
-                  </p>
-                  <p className="lane-bar">
-                    <i aria-hidden="true" />
-                    <span className="nums" data-weight={bytes ?? undefined}>
-                      {bytes ? formatBytes(bytes, locale) : ""}
-                    </span>
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+          <div>
+            <ul className="lanes" aria-label={t("Weight in each format")}>
+              {formats.map((format) => {
+                const lane = lanes[format];
+                const bytes = lane?.state === "done" ? lane.output.blob.size : null;
+                const share = bytes ? bytes / heaviest : lane?.state === "working" ? lane.progress : 0;
+                return (
+                  <li key={format} data-state={lane?.state ?? "waiting"} data-best={best === format || undefined} style={{ "--share": share } as CSSProperties}>
+                    <p className="lane-name">
+                      <strong translate="no">{FORMAT_LABEL[format]}</strong>
+                      <small className="nums">{detail(lane)}</small>
+                    </p>
+                    <p className="lane-bar">
+                      <i aria-hidden="true" />
+                      <span className="nums" data-weight={bytes ?? undefined}>
+                        {bytes ? formatBytes(bytes, locale) : ""}
+                      </span>
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+            {support && !support.avif ? <p className="lanes-note small quiet">{support.webp ? "This browser cannot write AVIF, so it is not offered." : "This browser cannot write AVIF or WebP, so they are not offered."}</p> : null}
+          </div>
         </div>
       </div>
     </section>

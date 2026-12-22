@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Notes } from "@/components/notes";
 import { t } from "@/i18n";
 import { formatBytes, imageError } from "@/lib/format";
 import type { Contents } from "@/lib/image/contents";
@@ -75,7 +76,7 @@ export function Luggage() {
   );
 
   const before = factsOf(found?.before ?? null, locale);
-  const after = new Map(factsOf(found?.after ?? null, locale).map((fact) => [fact.id, fact.value]));
+  const after = factsOf(found?.after ?? null, locale);
 
   return (
     <section ref={section} className="luggage" aria-labelledby="luggage-title">
@@ -120,26 +121,7 @@ export function Luggage() {
           {found && !before.length ? (
             <p className="manifest-none">This file says nothing about you: no camera, no place, no date.</p>
           ) : (
-            <table className="manifest" aria-busy={!found}>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className="plain">Note</span>
-                  </th>
-                  <th scope="col">In the original</th>
-                  <th scope="col">After pressing</th>
-                </tr>
-              </thead>
-              <tbody>
-                {before.map(({ id, label, value }) => (
-                  <tr key={id}>
-                    <th scope="row">{label}</th>
-                    <td data-user-content="">{value}</td>
-                    <td data-gone={!after.has(id) || undefined}>{after.get(id) ?? t("Gone")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Notes before={before} after={after} busy={!found} />
           )}
         </div>
       </div>

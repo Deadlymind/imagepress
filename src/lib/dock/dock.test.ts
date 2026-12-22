@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { marks } from "./ruler";
+import { MAX_FILE_BYTES, sortFiles } from "./sort-files";
+import { automaticView, cutAt, placeOf, zoomOf } from "./stage";
+import type { Row } from "./store";
+import { canSave, totalsOf } from "./totals";
+
+const file = (name: string, type = "", size = 10) => {
+  const made = new File([new Uint8Array(1)], name, { type, lastModified: 5 });
+  Object.defineProperty(made, "size", { value: size });
+  return made;
+};
+
+describe("files that arrive", () => {
+  it("takes images by type or by ending, and says what it leaves", () => {
+    const sorted = sortFiles([file("a.jpg", "image/jpeg"), file("b.webp"), file("notes.txt", "text/plain"), file("huge.png", "image/png", MAX_FILE_BYTES + 1), file("none")], []);
+    expect(sorted.good.map(({ format }) => format)).toEqual(["jpeg", "webp"]);
+    expect(sorted.unsupported.map(({ name }) => name)).toEqual(["notes.txt", "none"]);
+    expect(sorted.tooLarge.map(({ name }) => name)).toEqual(["huge.png"]);
+  });
+
+  it("knows the ones that are there already, also twice in one go", () => {
+    const sorted = sortFiles([file("a.jpg"), file("b.jpg"), file("b.jpg")], [file("a.jpg")]);
+    expect(sorted.good.map((one) => one.file.name)).toEqual(["b.jpg"]);
+    expect(sorted.twins).toBe(2);
+  });
+});
+
+describe("the picture under the press", () => {
+  const stage = { width: 1000, height: 300 };
+  const photo = { width: 2400, height: 1600 };
+
+  it("fills the slit with wide pictures and shows tall ones whole", () => {
+    expect(automaticView(photo)).toBe("fill");
+    expect(automaticView({ width: 1080, height: 1920 })).toBe("whole");
+    expect(zoomOf("fill", stage, photo)).toBeCloseTo(1000 / 2400);
+    expect(zoomOf("whole", stage, photo)).toBeCloseTo(300 / 1600);
+    expect(zoomOf("whole", stage, { width: 100, height: 100 })).toBe(1);
+    expect(zoomOf("fill", stage, { width: 100, height: 100 })).toBe(1.5);
+    expect(zoomOf("two", stage, photo)).toBe(2);
+  });
+
+  it("cannot be moved out of the slit", () => {
+    const placed = placeOf(stage, photo, 1, { x: 5000, y: -5000 });
+    expect(placed.left).toBe(0);
+    expect(placed.top).toBe(300 - 1600);
+    const small = placeOf(stage, { width: 200, height: 100 }, 1, { x: 40, y: 40 });
+    expect(small).toMatchObject({ left: 400, top: 100, room: { x: 0, y: 0 } });
+  });
+
+  it("cuts where the line stands", () => {
+    const small = placeOf(stage, { width: 200, height: 100 }, 1, { x: 0, y: 0 });
+    expect(cutAt(0.5, stage, small)).toBe(100);
+    expect(cutAt(0.1, stage, small)).toBe(0);
+    expect(cutAt(0.9, stage, small)).toBe(200);
+  });
+});
+
+describe("the scale", () => {
+  it("has round marks that fit", () => {
+    expect(marks(2_078_040)).toEqual([0, 500_000, 1_000_000, 1_500_000, 2_000_000]);
+    expect(marks(900_000)).toEqual([0, 200_000, 400_000, 600_000, 800_000]);
+    expect(marks(83)).toEqual([0, 20, 40, 60, 80]);
+    expect(marks(0)).toEqual([0]);
+    for (const most of [1, 7, 12, 99, 1234, 56_789, 4_000_000, 99_999_999]) {
+      const list = marks(most);
+      expect(list.length).toBeGreaterThanOrEqual(2);
+      expect(list.length).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("counts an image with its old weight until it is pressed, and leaves failures out", () => {
+    const result = (size: number) => ({ key: "", output: { blob: new Blob([new Uint8Array(size)]) } }) as unknown as NonNullable<Row["result"]>;
+    const row = (change: Partial<Row>): Row => ({ status: "done", progress: 0, result: null, stale: false, ...change });
+    const rows = [
+      { size: 100, row: row({ result: result(30) }) },
+      { size: 200, row: row({ status: "working" }) },
+      { size: 400, row: row({ status: "failed" }) },
+      { size: 800, row: row({ status: "stopped", result: result(50), stale: true }) },
+    ];
+    expect(totalsOf(rows)).toEqual({ images: 4, done: 1, working: 1, failed: 1, stopped: 1, stale: 1, before: 1100, after: 280 });
+    expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true]);
+  });
+});

@@ -1,0 +1,537 @@
+/*
+  The dock: the page to work on. It is the press of the home page once more: a plate above, the
+  pictures under it, and the scale as the lower jaw, which never leaves the screen.
+*/
+body:has(.dock) {
+  --page: 100vw;
+}
+.dock {
+  --head: 76px;
+  --bed: 134px;
+  display: grid;
+  grid-template:
+    "head head" auto
+    "main side" minmax(0, 1fr)
+    "bed bed" auto / minmax(0, 1fr) 396px;
+  min-height: calc(100svh - var(--beam));
+}
+
+.dock-head {
+  grid-area: head;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 12;
+  height: var(--head);
+  background: var(--steel-deep);
+}
+/* The rams show while the plate is down, which is while images are being pressed. */
+.dock-rams {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 14%;
+}
+.dock-rams i {
+  width: 72px;
+  background: linear-gradient(to right, var(--red) 72%, var(--red-down) 72%);
+}
+.dock-plate {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-inline: var(--side);
+  background: var(--steel);
+  border-block-end: 8px solid var(--steel-deep);
+  transition: transform 0.18s cubic-bezier(0.3, 0, 0.3, 1);
+}
+.dock-head[data-pressing] .dock-plate {
+  transform: translateY(14px);
+}
+.dock-title {
+  margin-inline-end: auto;
+  font-family: var(--display);
+  font-weight: 750;
+  font-variation-settings: "wdth" 104;
+  font-size: 24px;
+  line-height: 1.15;
+}
+.dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dock-tools .btn {
+  margin-inline-end: 8px;
+}
+
+.dock-main {
+  grid-area: main;
+  container: dock / inline-size;
+  min-width: 0;
+}
+
+/* The list: old and new weight of every image on one scale. */
+.rows {
+  --label: 116px;
+  padding: 20px 28px 36px var(--side);
+}
+.rows-head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(230px, 5fr) minmax(190px, 6fr) 84px 124px;
+  column-gap: 24px;
+  align-items: center;
+}
+.rows-head {
+  align-items: end;
+  padding-block-end: 12px;
+}
+.ruler {
+  position: relative;
+  height: 26px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+}
+.ruler span {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(var(--at) * (100% - var(--label)));
+  padding-inline-start: 6px;
+  padding-block-end: 9px;
+  border-inline-start: 1px solid var(--edge);
+  white-space: nowrap;
+}
+.row {
+  position: relative;
+  isolation: isolate;
+  min-height: 96px;
+  padding-block: 14px;
+  border-block-start: 1px solid var(--line);
+}
+.rows-list > .row:last-child {
+  border-block-end: 1px solid var(--line);
+}
+.row::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: calc(-1 * var(--side)) -28px;
+}
+.row:hover::before {
+  background: color-mix(in srgb, var(--sheet) 55%, transparent);
+}
+.row[data-chosen]::before {
+  background: var(--sheet);
+  border-inline-start: 6px solid var(--red);
+}
+.row-main {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+/* The whole row chooses the image; the buttons at its end lie above. */
+.row-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row-main:focus-visible {
+  outline: none;
+}
+.row-main:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.row-picture {
+  display: grid;
+  place-items: center;
+  width: 90px;
+  height: 66px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--well);
+  color: var(--muted);
+}
+.row-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.row-picture i {
+  font: 700 15px/1 var(--text);
+}
+[data-status="waiting"] .row-picture img,
+[data-status="working"] .row-picture img {
+  opacity: 0.55;
+}
+.row-words {
+  display: grid;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.42;
+  color: var(--muted);
+}
+.row-words strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  color: var(--ink);
+}
+.row-bad {
+  color: var(--red-text);
+  font-weight: 600;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 17px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bar > i {
+  flex: none;
+  height: 100%;
+  width: calc(var(--share) * (100% - var(--label)));
+  min-width: 2px;
+  background: var(--before);
+}
+.bar-after,
+.bar-work {
+  height: 26px;
+  margin-block-start: 4px;
+}
+.bar-after > i {
+  background: var(--red);
+  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.bar b {
+  font-family: var(--display);
+  font-weight: 750;
+  font-variation-settings: "wdth" var(--wdth);
+  font-size: 20px;
+  color: var(--ink);
+}
+.bar-work > i {
+  background: linear-gradient(var(--steel), var(--steel)) 0 0 / calc(var(--done) * 100%) 100% no-repeat var(--line);
+}
+[dir="rtl"] .bar-work > i {
+  background-position: 100% 0;
+}
+.row-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.row-notes:not(:empty) {
+  margin-block-start: 6px;
+}
+.row-notes > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-share {
+  font-family: var(--display);
+  font-weight: 750;
+  font-variation-settings: "wdth" 84;
+  font-size: 27px;
+  text-align: end;
+}
+.row-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  color: var(--muted);
+}
+.row-actions .icon-btn:hover {
+  color: var(--ink);
+}
+.samples-note {
+  padding: 0 28px 32px var(--side);
+  margin-block-start: -16px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+@container dock (max-width: 760px) {
+  .rows {
+    padding-block-start: 14px;
+  }
+  .rows-head {
+    display: flex;
+  }
+  .ruler {
+    display: none;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px 12px;
+  }
+  .row-weight {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .row-share {
+    font-size: 24px;
+  }
+}
+
+/* Nothing on the dock. */
+.empty {
+  --wdth: 118;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 20px;
+  min-height: 100%;
+  padding: 56px var(--side);
+}
+.empty h2 {
+  font-size: clamp(38px, 6.4vw, 96px);
+}
+.empty-doors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-block-start: 10px;
+}
+
+/* The scale. */
+.dock-bed {
+  grid-area: bed;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 11;
+  min-height: var(--bed);
+  transition: --wdth 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.dock-bed .weight-bar {
+  height: 14px;
+}
+.dock-bed .weight-bar i {
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.dock-bed .bed-row {
+  grid-template-columns: minmax(min(400px, 32vw), auto) minmax(0, 1fr) auto;
+  gap: 14px 36px;
+  padding: 16px var(--side) 20px;
+}
+.dock-bed .bed-weight {
+  font-size: clamp(48px, 5.8vw, 84px);
+}
+.dock-bed .bed-doors {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bed-settings {
+  display: none;
+}
+.bed-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 10px var(--side);
+  background: var(--steel-deep);
+}
+
+/* The settings beside the list. The browser's own popover look is taken back here. */
+.dock-side {
+  grid-area: side;
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  overflow: visible;
+  background: var(--sheet);
+  color: inherit;
+}
+.side-inner {
+  position: sticky;
+  inset-block-start: var(--head);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--beam) - var(--head) - var(--bed));
+}
+.side-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.side-now,
+.side-close {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .dock {
+    grid-template:
+      "head" auto
+      "main" minmax(0, 1fr)
+      "bed" auto / minmax(0, 1fr);
+  }
+  .bed-settings {
+    display: inline-flex;
+  }
+  .bed-send {
+    display: none;
+  }
+  .dock-side {
+    position: fixed;
+    inset-block: 0;
+    inset-inline: auto 0;
+    width: min(420px, 100vw);
+    height: 100dvh;
+    border-inline-start: 6px solid var(--steel);
+  }
+  .dock-side:not(:popover-open) {
+    display: none;
+  }
+  .dock-side:popover-open {
+    transition: translate 0.2s ease-out;
+    @starting-style {
+      translate: 60px 0;
+    }
+  }
+  [dir="rtl"] .dock-side:popover-open {
+    @starting-style {
+      translate: -60px 0;
+    }
+  }
+  .side-inner {
+    position: static;
+    height: 100%;
+    max-height: none;
+  }
+  .side-close {
+    display: inline-grid;
+  }
+}
+@media (max-width: 640px) {
+  .dock {
+    --head: 60px;
+    --title: 34px;
+  }
+  /* The title scrolls away; the tools stay. */
+  .dock-head {
+    height: calc(var(--head) + var(--title));
+    inset-block-start: calc(-1 * var(--title));
+  }
+  .dock-plate {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    border-block-end-width: 6px;
+  }
+  .dock-title {
+    height: var(--title);
+    margin: 0;
+    padding-block-start: 10px;
+    font-size: 17px;
+    font-variation-settings: "wdth" 92;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dock-tools {
+    flex: 1;
+    gap: 0;
+  }
+  .dock-tools .btn {
+    margin-inline-end: auto;
+    padding-inline: 14px;
+  }
+  .rows {
+    padding-inline: var(--side);
+  }
+  .row::before {
+    inset-inline-end: calc(-1 * var(--side));
+  }
+  .row-main {
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .row-picture {
+    width: 66px;
+    height: 66px;
+  }
+  .samples-note {
+    padding-inline: var(--side);
+  }
+  .dock-bed .weight-bar {
+    height: 9px;
+  }
+  .dock-bed .bed-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 16px;
+    padding: 10px var(--side) max(12px, env(safe-area-inset-bottom));
+  }
+  .dock-bed .bed-weight {
+    font-size: 36px;
+  }
+  .dock-bed .bed-facts {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .dock-bed .bed-doors {
+    grid-column: 1 / -1;
+  }
+  .dock-bed .bed-doors .btn-red {
+    flex: 1;
+  }
+  .dock-bed .bed-doors .btn {
+    min-height: 50px;
+    padding-inline: 14px;
+    font-size: 17px;
+  }
+  /* A sheet from below, low enough to see the picture change. */
+  .dock-side {
+    inset: auto 0 0;
+    width: 100vw;
+    height: min(62dvh, 600px);
+    border-inline-start: 0;
+    border-block-start: 6px solid var(--steel);
+  }
+  .dock-side:popover-open,
+  [dir="rtl"] .dock-side:popover-open {
+    @starting-style {
+      translate: 0 80px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-head[data-pressing] .dock-plate {
+    transform: none;
+  }
+}
+/* On low screens, such as a phone on its side, nothing but the tools and the scale may stick. */
+@media (max-height: 520px) {
+  .slit-room {
+    position: static;
+  }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Dock } from "@/components/dock/dock";
 
 export const metadata: Metadata = {
   title: "Compress, resize and convert images",
@@ -7,9 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function CompressPage() {
-  return (
-    <div className="wrap page">
-      <h1 className="pressed">Compress, resize and convert images</h1>
-    </div>
-  );
+  return <Dock />;
 }

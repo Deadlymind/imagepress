@@ -92,6 +92,22 @@ describe("the dock", () => {
     expect(jobs.at(-1)?.settings.quality).toBe(12);
   });
 
+  it("tries one image again with the settings that hold now", async () => {
+    const { store, jobs, finish } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }, { id: store.take(file("b.jpg")) }];
+    store.want(list, at(80), true);
+    await settle();
+    for (const job of [...jobs]) finish(job);
+    store.want(list, at(40), true);
+    store.retry(list[0].id);
+    await settle();
+    expect(jobs).toHaveLength(3);
+    expect(jobs[2].settings.quality).toBe(40);
+    finish(jobs[2]);
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: false });
+    expect(store.row(list[1].id)).toMatchObject({ status: "done", stale: true });
+  });
+
   it("does not start an image that left before the encoder was ready", async () => {
     const { store, jobs, cancelled } = dock();
     const list = [{ id: store.take(file("a.jpg")) }];
@@ -125,13 +141,13 @@ describe("the dock", () => {
     const stop = store.subscribe(() => (calls += 1));
     store.want(list, at(80));
     await settle();
-    const { version } = store;
+    const rows = store.rows();
     calls = 0;
     hear({ type: "progress", id: jobs[0].id, progress: 0.4 });
     expect(calls).toBe(1);
-    expect(store.version).toBe(version);
+    expect(store.rows()).toBe(rows);
     hear({ type: "error", id: jobs[0].id, message: "No." });
-    expect(store.version).toBeGreaterThan(version);
+    expect(store.rows()).not.toBe(rows);
     expect(store.row(list[0].id)).toMatchObject({ status: "failed", error: "No." });
     stop();
   });

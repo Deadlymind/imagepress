@@ -1,0 +1,307 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { plural } from "@/i18n";
+import { type How, toast, useDraft, useHistory } from "@/kit";
+import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
+import { BATCH, BATCH_VERSION, type KeptBatch } from "@/lib/dock/saved";
+import { keepFiles, MOST_KEPT, readFile } from "@/lib/dock/shelf";
+import { sortFiles } from "@/lib/dock/sort-files";
+import { type DockItem, DockStore } from "@/lib/dock/store";
+import { detectSourceFormat } from "@/lib/image/formats";
+import { displayName, loadSample, namePasted, sampleOf, SAMPLES, type SampleImage } from "@/lib/image/samples";
+import { loadSettings, saveSettings } from "@/lib/image/settings";
+import type { OwnSettings, Settings } from "@/lib/image/types";
+import { takePendingFiles } from "@/lib/pending-files";
+
+/** The part that undo and redo work on. Files and results stay in the store. */
+export interface DockDocument {
+  settings: Settings;
+  list: readonly DockItem[];
+}
+
+const nobody: ReadonlySet<string> = new Set();
+/** A slider that is still moving should not start a run at every step. */
+const SETTLE = 120;
+
+function sayLeftOut(files: readonly File[], text: string): void {
+  if (!files.length) return;
+  const names = files.slice(0, 3).map(displayName).join(", ");
+  toast.error(text, { description: files.length > 3 ? `${names}…` : names });
+}
+
+export function useDock() {
+  const [store] = useState(() => new DockStore());
+  const [arrival] = useState<Arrival>(() => readArrival(window.location.search));
+  const { value, set, undo, redo, canUndo, canRedo, reset } = useHistory<DockDocument>(() => ({ settings: loadSettings(), list: [] }));
+  const { settings, list } = value;
+  const [selected, select] = useState<string | null>(null);
+  const [opening, setOpening] = useState(true);
+  const [counted, setCounted] = useState<ReadonlySet<string>>(nobody);
+
+  // For handlers that run later than the render they were made in.
+  const now = useRef(value);
+  useEffect(() => {
+    now.current = value;
+  });
+  /** Files that arrive while the last batch is still being read. */
+  const inbox = useRef<File[]>([]);
+  const ready = useRef(false);
+  /** The batch of the last visit, as long as nothing has been done with it. */
+  const untouched = useRef<readonly DockItem[] | null>(null);
+
+  useEffect(() => () => store.close(), [store]);
+
+  // --- What is on the dock ------------------------------------------------------------------
+  const takeSamples = useCallback(
+    async (samples: readonly SampleImage[], own?: OwnSettings): Promise<DockItem[]> => {
+      const files = await Promise.all(samples.map(loadSample));
+      return files.flatMap((file) => {
+        const format = detectSourceFormat(file);
+        return format ? [{ id: store.take({ file, format }), own }] : [];
+      });
+    },
+    [store],
+  );
+
+  /** Takes files in, says what it had to leave out, and returns what is new. */
+  const takeFiles = useCallback(
+    (files: readonly File[], present: readonly DockItem[]): DockItem[] => {
+      const there = present.flatMap(({ id }) => store.source(id)?.file ?? []);
+      const { good, unsupported, tooLarge, twins } = sortFiles(files.map(namePasted), there);
+      sayLeftOut(unsupported, plural(unsupported.length, "{count} file skipped: not a supported image", "{count} files skipped: not a supported image"));
+      sayLeftOut(tooLarge, plural(tooLarge.length, "{count} file skipped: larger than 100 MB", "{count} files skipped: larger than 100 MB"));
+      if (twins && !good.length && !unsupported.length && !tooLarge.length) toast.info(twins === 1 ? "That image is already in the list." : "Those images are already in the list.");
+      return good.map((source) => ({ id: store.take(source) }));
+    },
+    [store],
+  );
+
+  const isSample = useCallback(({ id }: DockItem) => {
+    const source = store.source(id);
+    return source !== undefined && sampleOf(source.file) !== undefined;
+  }, [store]);
+
+  /** Puts images back at the end of the list, unless they are there already. */
+  const putBack = useCallback(
+    (items: readonly DockItem[]) => {
+      set((doc) => {
+        const there = new Set(doc.list.map(({ id }) => id));
+        const missing = items.filter(({ id }) => !there.has(id));
+        return missing.length ? { ...doc, list: [...doc.list, ...missing] } : doc;
+      });
+    },
+    [set],
+  );
+
+  /** New images make a new batch. The one from last time is only a click away. */
+  const putAside = useCallback(
+    (last: readonly DockItem[]) => {
+      if (last.every(isSample)) return;
+      toast.info("Your last batch was put aside.", { id: "aside", duration: 15_000, action: { label: "Bring it back", onClick: () => putBack(last) } });
+    },
+    [isSample, putBack],
+  );
+
+  const add = useCallback(
+    (files: readonly File[], how?: How) => {
+      if (!ready.current) {
+        inbox.current.push(...files);
+        return;
+      }
+      const { list: present } = now.current;
+      const items = takeFiles(files, present);
+      if (!items.length) return;
+      const handedOver = how === "sent" || how === "shared" || how === "opened";
+      const aside = handedOver && present === untouched.current;
+      // The samples only keep the place warm: they leave when images of your own arrive.
+      const leaving = aside || (present.every(isSample) && !items.every(isSample));
+      set((doc) => ({ ...doc, list: leaving ? items : [...doc.list, ...items] }));
+      select(items[0].id);
+      if (aside) putAside(present);
+    },
+    [isSample, putAside, set, takeFiles],
+  );
+
+  const addSamples = useCallback(async () => {
+    try {
+      const { list: present } = now.current;
+      const there = new Set(present.flatMap(({ id }) => store.source(id)?.file ?? []).map((file) => sampleOf(file)?.id));
+      const items = await takeSamples(SAMPLES.filter(({ id }) => !there.has(id)));
+      if (!items.length) return;
+      set((doc) => ({ ...doc, list: [...doc.list, ...items] }));
+      select(items[0].id);
+    } catch {
+      toast.error("The sample images could not be loaded.");
+    }
+  }, [set, store, takeSamples]);
+
+  const remove = useCallback(
+    (id: string) => {
+      const { list: present } = now.current;
+      const at = present.findIndex((item) => item.id === id);
+      const next = present[at + 1] ?? present[at - 1];
+      set((doc) => ({ ...doc, list: doc.list.filter((item) => item.id !== id) }));
+      select((current) => (current === id || current === null ? (next?.id ?? null) : current));
+    },
+    [set],
+  );
+
+  const clear = useCallback(() => {
+    const { list: gone } = now.current;
+    if (!gone.length) return;
+    set((doc) => ({ ...doc, list: [] }));
+    toast.info(plural(gone.length, "{count} image taken off", "{count} images taken off"), { id: "cleared", action: { label: "Undo", onClick: () => putBack(gone) } });
+  }, [putBack, set]);
+
+  // --- Settings -----------------------------------------------------------------------------
+  /** Changes settings by hand, which leaves the recipe. Give drags and typing a label, so that they undo in one step. */
+  const change = useCallback(
+    (patch: Partial<Settings> | ((now: Settings) => Partial<Settings>), label?: string) => {
+      set((doc) => ({ ...doc, settings: { ...doc.settings, recipe: null, ...(typeof patch === "function" ? patch(doc.settings) : patch) } }), label);
+    },
+    [set],
+  );
+
+  const setOwn = useCallback(
+    (id: string, own: OwnSettings | undefined) => {
+      set((doc) => ({ ...doc, list: doc.list.map((item) => (item.id === id ? { id, own } : item)) }), own && `own-${id}`);
+    },
+    [set],
+  );
+
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  // --- The press ----------------------------------------------------------------------------
+  const current = list.find((item) => item.id === selected) ?? list[0] ?? null;
+  const first = current?.id;
+  useEffect(() => {
+    if (opening) return;
+    // The image that is being looked at goes first.
+    const order = [...list].sort((a, b) => Number(b.id === first) - Number(a.id === first));
+    const timer = setTimeout(() => store.want(order, settings, !settings.live), SETTLE);
+    return () => clearTimeout(timer);
+  }, [store, list, settings, opening, first]);
+  const apply = useCallback(() => store.want(now.current.list, now.current.settings), [store]);
+
+  // --- The next visit -----------------------------------------------------------------------
+  const own = useMemo(() => {
+    const files = new Map<string, File>();
+    for (const { id } of list) {
+      const file = store.source(id)?.file;
+      if (file && !sampleOf(file)) files.set(id, file);
+    }
+    return files;
+  }, [list, store]);
+  const bytes = useMemo(() => [...own.values()].reduce((sum, file) => sum + file.size, 0), [own]);
+  const tooBig = bytes > MOST_KEPT;
+  const keeping = !opening && settings.keep && !tooBig && list.length > 0;
+  const batch = useMemo<KeptBatch | null>(
+    () =>
+      keeping
+        ? {
+            items: list.map(({ id, own: only }) => {
+              const file = store.source(id)?.file;
+              return { id, own: only, sample: file && sampleOf(file)?.id, counted: counted.has(id) };
+            }),
+          }
+        : null,
+    [keeping, list, store, counted],
+  );
+  const found = useRef<KeptBatch | null>(null);
+  const [full, setFull] = useState(false);
+  const { ready: draftRead, refused, forget } = useDraft<KeptBatch>(BATCH, batch, (kept) => {
+    found.current = kept;
+  }, BATCH_VERSION);
+
+  useEffect(() => {
+    if (opening) return;
+    if (!keeping) void forget();
+    // A device without room says so in the settings; the work itself is not affected.
+    keepFiles(keeping ? own : new Map()).then(
+      () => setFull(false),
+      () => setFull(true),
+    );
+  }, [opening, keeping, own, forget]);
+
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!draftRead || begun.current) return;
+    begun.current = true;
+
+    const bringBack = async (): Promise<DockItem[]> => {
+      const items = await Promise.all(
+        (found.current?.items ?? []).map(async ({ id, own: only, sample }) => {
+          const known = SAMPLES.find((one) => one.id === sample);
+          const file = known ? await loadSample(known) : await readFile(id);
+          const format = file && detectSourceFormat(file);
+          if (!file || !format) return [];
+          store.take({ file, format }, id);
+          return [only ? { id, own: only } : { id }];
+        }),
+      );
+      return items.flat();
+    };
+
+    const open = async () => {
+      const last = await bringBack().catch(() => []);
+      const files = [...takePendingFiles(), ...inbox.current.splice(0)];
+      let fresh: DockItem[] = [];
+      if (files.length) fresh = takeFiles(files, []);
+      else if (arrival.samples || (!last.length && !arrival.expecting)) {
+        const wanted = arrival.quality === null ? undefined : { quality: arrival.quality };
+        fresh = await takeSamples(arrival.samples ?? SAMPLES, wanted).catch(() => []);
+        // Asked for and not there is worth a word; a first visit without a connection just starts empty.
+        if (!fresh.length && arrival.samples) toast.error("The sample images could not be loaded.");
+      }
+      if (arrival.samples) window.history.replaceState(window.history.state, "", withoutWish(window.location.href));
+      const start = fresh.length ? fresh : last;
+      reset({ settings: now.current.settings, list: start });
+      setCounted(new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
+      select(start[0]?.id ?? null);
+      untouched.current = start === last ? last : null;
+      ready.current = true;
+      setOpening(false);
+      if (fresh.length && last.length) putAside(last);
+    };
+    void open();
+  }, [draftRead, arrival, store, reset, putAside, takeFiles, takeSamples]);
+  // Whatever came in while the dock was opening.
+  useEffect(() => {
+    if (!opening && inbox.current.length) add(inbox.current.splice(0), "opened");
+  }, [opening, add]);
+
+  const count = useCallback((ids: readonly string[]) => setCounted((before) => new Set([...before, ...ids])), []);
+  /** Replaces all settings at once, as recipes and the reset do. */
+  const replace = useCallback((next: (settings: Settings) => Settings) => set((doc) => ({ ...doc, settings: next(doc.settings) })), [set]);
+
+  return {
+    store,
+    settings,
+    list,
+    current,
+    opening,
+    /** Why the batch will not be there next time, if so. */
+    lost: tooBig ? ("size" as const) : refused || full ? ("refused" as const) : null,
+    counted,
+    count,
+    select,
+    add,
+    addSamples,
+    remove,
+    clear,
+    change,
+    replace,
+    setOwn,
+    apply,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    onlySamples: list.length > 0 && list.every(isSample),
+  };
+}
+
+export type Dock = ReturnType<typeof useDock>;
+export const imageCount = (count: number): string => plural(count, "{count} image", "{count} images");
