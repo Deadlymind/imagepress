@@ -26,6 +26,8 @@ export interface Work {
   draw: (plan: RenderPlan) => AnyCanvas;
   /** Called after every encode. */
   tick: () => Promise<void>;
+  /** The quality to begin a search with, when something is known already. */
+  first?: number;
 }
 
 export const clampQuality = (quality: number) => Math.min(100, Math.max(1, Math.round(quality)));
@@ -48,12 +50,12 @@ const FIRST: Record<Exclude<OutputFormat, "png">, Record<LookLevel, number>> = {
 export const LOOK_RANGE = { min: 20, max: 96 };
 
 /** Encodes until the lowest quality that still looks the same is found. */
-export async function pressByLook({ format, settings, plan, draw, tick }: Work, judgeOf: (canvas: AnyCanvas) => Judge): Promise<Pressed> {
+export async function pressByLook({ format, settings, plan, draw, tick, first }: Work, judgeOf: (canvas: AnyCanvas) => Judge): Promise<Pressed> {
   const canvas = draw(plan);
   const wanted = LOOKS[settings.look];
   const judge = judgeOf(canvas);
   if (format !== "png") {
-    const { best, reached } = await seekQuality(wanted, LOOK_RANGE, FIRST[format][settings.look], async (quality) => {
+    const { best, reached } = await seekQuality(wanted, LOOK_RANGE, first ?? FIRST[format][settings.look], async (quality) => {
       const blob = await encode(canvas, format, quality);
       // Without a way to measure, the first guess has to do.
       const similarity = (await judge.compare(blob)) ?? wanted;

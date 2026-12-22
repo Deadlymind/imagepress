@@ -58,7 +58,7 @@ export function useExport({ store, list, settings, counted, count }: Dock) {
     setSaving(true);
     try {
       const name = wanted.length === 1 ? `${stemOf(parcels.get(wanted[0].id)?.name ?? "image")}.zip` : t("imagepress-{count}-images.zip", { count: wanted.length });
-      save(await buildZip(files), name, { next: [] });
+      save(await buildZip(files), name);
       weigh(wanted);
     } catch {
       toast.error("The ZIP file could not be created. Try downloading the images one by one.");

@@ -17,8 +17,6 @@ const WIDTHS = [480, 800, 1200, 1600];
 const settings: EncodeSettings = {
   ...DEFAULT_SETTINGS,
   format: "webp",
-  mode: "quality",
-  quality: 80,
   resize: { ...DEFAULT_SETTINGS.resize, mode: "max", maxWidth: 1600, maxHeight: null },
   widths: { on: true, list: WIDTHS, shown: 800, fallback: true },
 };

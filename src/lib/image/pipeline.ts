@@ -101,6 +101,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   };
 
   const target = Math.max(1, settings.targetKB) * 1000;
+  /** How far the progress is once the image itself is pressed. A set of widths takes about as long again. */
+  const halfway = settings.widths.on ? 0.5 : 0.85;
   /** Presses the image in one format. `from` and `to` are the part of the progress this takes. */
   const pressAs = (format: OutputFormat, from: number, to: number, mayShrink = settings.targetAllowResize): Promise<Pressed> => {
     const ground = isOpaqueFormat(format) ? settings.background : null;
@@ -124,7 +126,7 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     const plain = draw(basePlan, null);
     const formats = candidates(support, isTransparent(plain));
     releaseCanvas(plain);
-    const part = 0.65 / formats.length;
+    const part = (halfway - 0.2) / formats.length;
     return pressBest({
       formats,
       mode: settings.mode,
@@ -145,9 +147,9 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   await step(0.12);
   const { sourceFormat: src } = input;
   const only = resolveOutputFormat(settings.format, src, support);
-  const pressed: Pressed & { format: OutputFormat; tried: Trial[] } = settings.format === "best" ? await pressAll() : { ...(await pressAs(only, 0.2, 0.85)), format: only, tried: [] };
+  const pressed: Pressed & { format: OutputFormat; tried: Trial[] } = settings.format === "best" ? await pressAll() : { ...(await pressAs(only, 0.2, halfway)), format: only, tried: [] };
 
-  await step(0.88);
+  await step(halfway + 0.03);
   const { plan, canvas, format, tried } = pressed;
   let { blob, quality, colors } = pressed;
   // "188 colours" on a picture that had 3 and kept them all said something that did not happen.
@@ -185,23 +187,39 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   // Of an animation that stays, still pictures in other widths would be something else.
   if (settings.widths.on && !(moves && keptOriginal)) {
     const list = chooseWidths(settings.widths.list, plan.outWidth);
-    const make = async (width: number, as: OutputFormat, ground: string | null, strength: number, palette: number | null): Promise<Variant> => {
+    const part = (0.98 - halfway - 0.05) / (list.length + 1);
+    let made = 0;
+    const make = async (width: number, as: OutputFormat, strength: number, palette: number | null, first?: number): Promise<Variant> => {
+      const from = halfway + 0.05 + part * made;
+      made += 1;
+      await step(from);
+      const ground = isOpaqueFormat(as) ? settings.background : null;
       const small = scalePlan(plan, width / plan.outWidth);
+      const size = { width: small.outWidth, height: small.outHeight, format: as };
+      if (settings.mode === "look") {
+        // Damage shows sooner in a small picture, so each one gets the quality that it needs.
+        let encodes = 0;
+        const tick = async () => {
+          encodes += 1;
+          await step(from + part * Math.min(0.9, encodes * 0.25));
+        };
+        const one = await pressByLook({ format: as, settings, plan: small, draw: (at) => draw(at, ground), tick, first }, judgeOf);
+        releaseCanvas(one.canvas);
+        return { ...size, blob: one.blob };
+      }
       const surface = draw(small, ground);
       const file = await encode(surface, as, strength, palette && canReduceColours(small.outWidth, small.outHeight) ? palette : null);
       releaseCanvas(surface);
-      return { blob: file, width: small.outWidth, height: small.outHeight, format: as };
+      return { ...size, blob: file };
     };
-    for (const [index, width] of list.entries()) {
-      await step(0.9 + (0.08 * index) / list.length);
+    for (const width of list) {
       // The full width is the image itself, pressed above.
-      const ground = isOpaqueFormat(format) ? settings.background : null;
-      widths.push(width === plan.outWidth && outFormat === format ? { blob, width, height: plan.outHeight, format } : await make(width, format, ground, pressed.quality ?? 100, pressed.colors));
+      widths.push(width === plan.outWidth && outFormat === format ? { blob, width, height: plan.outHeight, format } : await make(width, format, pressed.quality ?? 100, pressed.colors, pressed.quality ?? undefined));
     }
     if (settings.widths.fallback && (format === "webp" || format === "avif")) {
       const transparent = isTransparent(canvas);
       const width = Math.min(plan.outWidth, settings.widths.shown);
-      fallback = await make(width, transparent ? "png" : "jpeg", transparent ? null : settings.background, 80, transparent ? 256 : null);
+      fallback = await make(width, transparent ? "png" : "jpeg", 80, transparent ? 256 : null);
     }
   }
 

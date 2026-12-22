@@ -52,7 +52,8 @@ export function Luggage() {
     setProblem(null);
     setReading(displayName(file));
     try {
-      const output = await pressOnce(file, good[0].format, { ...DEFAULT_SETTINGS, mode: "quality", quality: 80 });
+      // The sample weighs the same here as on the press above. A photo of the visitor is about the notes, so they should not take long.
+      const output = await pressOnce(file, good[0].format, own ? { ...DEFAULT_SETTINGS, mode: "quality" } : DEFAULT_SETTINGS);
       // Another photo was chosen in the meantime.
       if (mine !== turn.current) return;
       if (address.current) URL.revokeObjectURL(address.current);

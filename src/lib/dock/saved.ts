@@ -1,6 +1,5 @@
 /** What the app keeps on this device, and how to clear it. The privacy page shows and uses this. */
-import { readKey, removeKey } from "@/kit";
-import { asideOf } from "@/kit/keep";
+import { asideOf, readKey, removeKey } from "@/kit";
 import { forgetSettings, loadSettings, saveSettings } from "../image/settings";
 import { joinTallies } from "../image/tally";
 import type { OwnSettings } from "../image/types";

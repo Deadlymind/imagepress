@@ -8,14 +8,14 @@ A press for images. Drop in a batch and it comes out lighter, in the size and fo
 
 ## What it does
 
-- **Keep the look.** Finds the smallest file that still looks the same, for every image on its own, and says the similarity it reached. Large photos are compared close up as well. Three levels of strictness.
+- **Keep the look.** Finds the smallest file that still looks the same, for every image on its own, and says the similarity it reached. Large photos are compared close up as well, and words and sharp edges pixel by pixel. Three levels of strictness.
 - **Set the quality** for the whole batch, or for one image alone.
 - **Hit a size.** The best picture that fits under a number of kilobytes. It can shrink the dimensions when quality alone is not enough.
 - **Convert.** Opens JPEG, PNG, WebP, AVIF, GIF (first frame), BMP and SVG. Writes JPEG, PNG and WebP, and AVIF where the browser can.
 - **Best for each image.** Presses every image in each of these formats and keeps the lightest file, or the best looking one when you asked for a size.
 - **Wide colours stay.** Photos of newer phones hold colours beyond the usual range (Display P3). They are pressed with them, in browsers that can draw them.
 - **Resize** to a limit, a percentage or an exact size with cover, contain or stretch. Nothing is enlarged unless you allow it.
-- **Several widths for a web page,** with the finished `<picture>` markup in the ZIP.
+- **Several widths for a web page,** each with the quality it needs, and with the finished `<picture>` markup in the ZIP.
 - **See what a file says about you:** camera, owner, place, date, serial number, hidden previews. The press takes it out, reads the finished file once more and says what is gone.
 - **Compare** the original and the result under a line you drag: whole, filling, at 100% or at 200%, and as large as the window allows.
 - **Whole folders.** Drop one, or choose it, and every image in it goes under the press.
@@ -39,7 +39,7 @@ Images never leave the device. The current batch (up to 250 MB), the settings, t
 
 Parts that may be worth a look:
 
-- `src/lib/image/similarity.ts` measures how alike two pictures look: structural similarity on brightness, in overlapping windows. Flat areas are left out and the worst tenth counts as much as all the rest, because the eye goes to the spot that is wrong. Pieces of large pictures are compared close up as well, since coarse blocks vanish when a photo of 24 megapixels is made small enough to compare. Colours are averaged in small squares and compared too, so a palette that turns red into brown does not pass.
+- `src/lib/image/similarity.ts` measures how alike two pictures look: structural similarity on brightness, in overlapping windows. Flat areas are left out and the worst tenth counts as much as all the rest, because the eye goes to the spot that is wrong. Pieces of large pictures are compared close up as well, since coarse blocks vanish when a photo of 24 megapixels is made small enough to compare. Colours are averaged in small squares and compared too, so a palette that turns red into brown does not pass. Edges beside calm ground, which are letters and lines above all, are read pixel by pixel: there the eye finds the dirt that a JPEG leaves around words, and at half size it is gone. On calm ground it looks for steps between neighbours, so that a smooth sky does not fall into blocks. `pieces.ts` picks the parts of the picture that are worth that closer look.
 - `src/lib/image/seek.ts` finds the lowest quality that reaches a wanted similarity. The logarithm of the difference is almost a straight line over quality, so three to five encodes are usually enough.
 - `src/lib/image/contents.ts` reads EXIF, XMP, IPTC and text blocks out of JPEG, PNG, WebP and AVIF without a library. `strip.ts` takes them out of a file without touching a pixel, for images that are handed back as they were.
 - `src/lib/dock/store.ts` keeps files, jobs and results outside React. The list and the settings are one immutable document, and results are kept per setting, so undo shows an earlier result at once.

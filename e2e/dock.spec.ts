@@ -544,6 +544,68 @@ test("makes a set of widths with its markup", async ({ page }) => {
   expect(markup).toContain('src="lamp-min-400w.png"');
 });
 
+test("gives every width of a set the quality it needs", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "WebP" }).check();
+  await page.getByRole("switch", { name: "Make a set for a web page" }).check();
+  const widths = page.getByRole("textbox", { name: "Widths in pixels" });
+  await widths.fill("320, 720");
+  await widths.blur();
+  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 60_000 });
+  await pressed(page, 2);
+  const files = page.locator(".files li");
+  const weigh = async () => {
+    await page.getByRole("tab", { name: "This image" }).click();
+    await expect(files).toHaveCount(3);
+    const found = (await files.locator("b").allTextContents()).map(Number.parseFloat);
+    await page.getByRole("tab", { name: "All images" }).click();
+    return found;
+  };
+  const [narrow, wide] = await weigh();
+  const strength = /Quality (\d+)/.exec(await rows(page).first().innerText())?.[1] ?? "";
+  expect(strength).not.toBe("");
+
+  // The same quality for all widths: the wide file is the same, and the narrow one was heavier for a reason.
+  await page.getByRole("radio", { name: "Set the quality" }).check();
+  await page.getByRole("textbox", { name: "Quality", exact: true }).fill(strength);
+  await page.getByRole("textbox", { name: "Quality", exact: true }).blur();
+  await expect(rows(page).first()).toContainText(`Quality ${strength}`);
+  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 60_000 });
+  await pressed(page, 2);
+  const [same, asWide] = await weigh();
+  expect(asWide).toBe(wide);
+  expect(narrow).toBeGreaterThan(same * 1.1);
+});
+
+test("keeps words sharp and skies smooth", async ({ page }) => {
+  await page.goto("/compress/");
+  await pressed(page, 3);
+  // A sunset without a cloud, with the fine noise that keeps it smooth.
+  await add(
+    page,
+    png(900, 600, (x, y) => {
+      const noise = (((x * 7919 + y * 104_729) * 48_271) % 233) / 233 - 0.5;
+      return [38 + y * 0.3 + noise, 44 + y * 0.17 + noise, 92 + y * 0.02 + noise, 255];
+    }, "sunset.png"),
+  );
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("radio", { name: "JPEG" }).check();
+  await expect(rows(page).first()).toContainText("PNG to JPEG", { timeout: 30_000 });
+  await pressed(page, 1);
+  const strengthOf = async (row: number) => Number(/Quality (\d+)/.exec(await rows(page).nth(row).innerText())?.[1]);
+  // Quality 30 leaves a sky of steps.
+  expect(await strengthOf(0)).toBeGreaterThan(50);
+
+  await page.goto("/compress/?sample=table");
+  await expect(rows(page).first()).toContainText("tide-table");
+  await expect(rows(page).first()).toContainText("PNG to JPEG", { timeout: 60_000 });
+  await pressed(page, 1);
+  // Seen small, quality 30 would do, with dirt around every letter.
+  expect(await strengthOf(0)).toBeGreaterThan(60);
+  await settle(page, 200);
+  await shoot(page, "dock-words");
+});
+
 test("waits for the word when live update is off", async ({ page }) => {
   await open(page);
   const before = await total(page);

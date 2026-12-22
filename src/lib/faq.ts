@@ -11,7 +11,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "How does “Keep the look” find the smallest file?",
-        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM), at about the size you see on a screen. Large pictures are compared close up as well. The worst spots of the picture count extra, and colours are checked too. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
+        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM), at about the size you see on a screen. Large pictures are compared close up as well, and words and sharp edges pixel by pixel. The worst spots of the picture count extra, and colours are checked too. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
       },
       {
         q: "What does the similarity score mean?",
@@ -61,7 +61,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       },
       {
         q: "What do I get when I ask for several widths?",
-        a: "Every image is saved once per width, never wider than it was, plus a JPEG or PNG for old browsers if you want one. The ZIP also holds a file with the finished picture tags, so a web page can let each screen load the width it needs.",
+        a: "Every image is saved once per width, never wider than it was, plus a JPEG or PNG for old browsers if you want one. The ZIP also holds a file with the finished picture tags, so a web page can let each screen load the width it needs. With “Keep the look” every width gets the quality it needs, because damage shows sooner in a small picture.",
       },
     ],
   },

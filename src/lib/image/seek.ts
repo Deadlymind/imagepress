@@ -2,7 +2,8 @@
  * Finds the lowest encoder quality that still reaches a wanted similarity, in as few encodes as possible.
  * The distance to a perfect score shrinks roughly by a constant factor per step of quality, so its
  * logarithm is close to a straight line. Each new guess is read off that line, and the guesses close
- * in from both sides.
+ * in from both sides. Where the line is bent they would creep along on one side, so the second in a row
+ * there is followed by one in the middle.
  */
 export interface Attempt {
   quality: number;
@@ -26,7 +27,9 @@ export function nextQuality(attempts: readonly Attempt[], wanted: number, range:
   if (good && bad) {
     if (good.quality - bad.quality <= CLOSE) return null;
     const slope = (difference(good) - difference(bad)) / (good.quality - bad.quality);
-    const guess = slope < 0 ? bad.quality + (goal - difference(bad)) / slope : (good.quality + bad.quality) / 2;
+    const [one, two] = attempts.slice(-2).map(({ similarity }) => similarity >= wanted);
+    const creeping = attempts.length > 2 && one === two;
+    const guess = slope < 0 && !creeping ? bad.quality + (goal - difference(bad)) / slope : (good.quality + bad.quality) / 2;
     // Rounded up, since a guess just below the line would fail; and always strictly between the two.
     return Math.min(good.quality - 1, Math.max(bad.quality + 1, Math.ceil(guess)));
   }
