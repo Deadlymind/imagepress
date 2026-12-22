@@ -5,7 +5,7 @@ import { type How, toast, useDraft, useHistory } from "@/kit";
 import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
 import { leaveDock, leftDock } from "@/lib/dock/memory";
 import { inOrder, type Order } from "@/lib/dock/order";
-import { BATCH, BATCH_VERSION, type KeptBatch } from "@/lib/dock/saved";
+import { BATCH, BATCH_VERSION, type KeptBatch, keptIds } from "@/lib/dock/saved";
 import { keepFiles, MOST_KEPT, readFile } from "@/lib/dock/shelf";
 import { sortFiles } from "@/lib/dock/sort-files";
 import { type DockItem, DockStore } from "@/lib/dock/store";
@@ -24,10 +24,14 @@ export interface DockDocument {
 /** Messages with a button that brings images back. */
 const ASIDE = "aside";
 const TAKEN_OFF = "taken-off";
+/** The kit offers the batch of another tab under this name. */
+const OTHER_TAB = `other-${BATCH}`;
 const nobody: ReadonlySet<string> = new Set();
 const NO_WISH: Arrival = { samples: null, quality: null, best: false, expecting: false };
 /** A slider that is still moving should not start a run at every step. */
 const SETTLE = 120;
+
+const countedIn = (kept: KeptBatch | null) => (kept?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []));
 
 function sayLeftOut(files: readonly File[], text: string): void {
   if (!files.length) return;
@@ -64,7 +68,7 @@ export function useDock() {
   useEffect(
     () => () => {
       // Their buttons work on a list that is no longer there.
-      for (const id of [ASIDE, TAKEN_OFF]) toast.dismiss(id);
+      for (const id of [ASIDE, TAKEN_OFF, OTHER_TAB]) toast.dismiss(id);
       store.close();
       // Someone who only looks something up on another page finds everything as it was.
       if (!ready.current) return;
@@ -104,6 +108,26 @@ export function useDock() {
     [store],
   );
 
+  /** The images of a stored batch, as far as their files are still there. */
+  const bringBack = useCallback(
+    async (kept: KeptBatch | null): Promise<DockItem[]> => {
+      const items = await Promise.all(
+        (kept?.items ?? []).map(async ({ id, own: only, sample }) => {
+          if (!store.source(id)) {
+            const known = SAMPLES.find((one) => one.id === sample);
+            const file = known ? await loadSample(known) : await readFile(id);
+            const format = file && detectSourceFormat(file);
+            if (!file || !format) return [];
+            store.take({ file, format }, id);
+          }
+          return [only ? { id, own: only } : { id }];
+        }),
+      );
+      return items.flat();
+    },
+    [store],
+  );
+
   const isSample = useCallback(({ id }: DockItem) => {
     const source = store.source(id);
     return source !== undefined && sampleOf(source.file) !== undefined;
@@ -119,6 +143,22 @@ export function useDock() {
       });
     },
     [set],
+  );
+
+  /** Goes on with the batch of another tab, or with that of this one again. A step like any other, so it can be undone. */
+  const changeOver = useCallback(
+    async (kept: KeptBatch) => {
+      const items = await bringBack(kept).catch(() => []);
+      if (!items.length) {
+        toast.error("The images of the other tab are no longer here.");
+        return;
+      }
+      set((doc) => ({ ...doc, list: items }));
+      setCounted((before) => new Set([...before, ...countedIn(kept)]));
+      select(items[0].id);
+      untouched.current = items;
+    },
+    [bringBack, set],
   );
 
   /** New images make a new batch. The one from last time is only a click away. */
@@ -261,43 +301,40 @@ export function useDock() {
   );
   const found = useRef<KeptBatch | null>(null);
   const [full, setFull] = useState(false);
-  const { ready: draftRead, refused, forget } = useDraft<KeptBatch>(BATCH, batch, (kept) => {
-    found.current = kept;
-  }, BATCH_VERSION);
+  const { ready: draftRead, savedAt, refused, forget } = useDraft<KeptBatch>(
+    BATCH,
+    batch,
+    (kept) => {
+      found.current = kept;
+      // While the dock opens this is the batch of the last visit. Later, someone asked for that of another tab.
+      if (ready.current) void changeOver(kept);
+    },
+    BATCH_VERSION,
+  );
 
   useEffect(() => {
+    if (!opening && !keeping) void forget();
+  }, [opening, keeping, forget]);
+  // Once more after each change was stored, because only then nobody needs the files of removed images.
+  useEffect(() => {
     if (opening) return;
-    if (!keeping) void forget();
     // A device without room says so in the settings; the work itself is not affected.
-    keepFiles(keeping ? own : new Map()).then(
+    (keeping ? keepFiles(own, keptIds) : keepFiles(new Map())).then(
       () => setFull(false),
       () => setFull(true),
     );
-  }, [opening, keeping, own, forget]);
+  }, [opening, keeping, own, savedAt]);
 
   const begun = useRef(false);
   useEffect(() => {
     if (!draftRead || begun.current) return;
     begun.current = true;
 
-    const bringBack = async (): Promise<DockItem[]> => {
-      const items = await Promise.all(
-        (found.current?.items ?? []).map(async ({ id, own: only, sample }) => {
-          const known = SAMPLES.find((one) => one.id === sample);
-          const file = known ? await loadSample(known) : await readFile(id);
-          const format = file && detectSourceFormat(file);
-          if (!file || !format) return [];
-          store.take({ file, format }, id);
-          return [only ? { id, own: only } : { id }];
-        }),
-      );
-      return items.flat();
-    };
-
     const open = async () => {
       const wish = arrival.current ?? NO_WISH;
       const left = leftDock();
-      const last = left?.list ?? (await bringBack().catch(() => []));
+      const kept = found.current;
+      const last = left?.list ?? (await bringBack(kept).catch(() => []));
       const files = [...takePendingFiles(), ...inbox.current.splice(0)];
       let fresh: DockItem[] = [];
       if (files.length) fresh = takeFiles(files, []);
@@ -312,15 +349,18 @@ export function useDock() {
       const start = fresh.length ? fresh : last;
       const held = now.current.settings;
       reset({ settings: wish.best ? { ...held, format: "best", recipe: null } : held, list: start });
-      setCounted(left?.counted ?? new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
+      setCounted(left?.counted ?? new Set(countedIn(kept)));
       select((start === last ? left?.selected : null) ?? start[0]?.id ?? null);
       untouched.current = start === last ? last : null;
       ready.current = true;
       setOpening(false);
       if (fresh.length && last.length) putAside(last);
+      // The offer of another tab's batch belongs to the stored one. Here lies something else.
+      if (left || fresh.length) toast.dismiss(OTHER_TAB);
+      else if (found.current && found.current !== kept) void changeOver(found.current);
     };
     void open();
-  }, [draftRead, store, reset, putAside, takeFiles, takeSamples]);
+  }, [draftRead, bringBack, changeOver, reset, putAside, takeFiles, takeSamples]);
   // Whatever came in while the dock was opening.
   useEffect(() => {
     if (!opening && inbox.current.length) add(inbox.current.splice(0), "opened");

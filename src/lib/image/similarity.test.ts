@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextQuality, seekQuality } from "./seek";
-import { colourLikeness, comparisonSize, scoreOf, similarity, toColours, toLuma } from "./similarity";
+import { closeUps, colourLikeness, comparisonSize, scoreOf, similarity, toColours, toLuma } from "./similarity";
 
 const W = 160;
 const H = 120;
@@ -79,6 +79,30 @@ describe("similarity", () => {
     expect(comparisonSize(4000, 3000)).toEqual({ width: 1200, height: 900 });
     expect(comparisonSize(1600, 800)).toEqual({ width: 800, height: 400 });
     expect(comparisonSize(500, 400)).toEqual({ width: 500, height: 400 });
+  });
+
+  it("looks at pieces of large pictures only, spread evenly and never beyond the edge", () => {
+    expect(closeUps(2400, 1600)).toBeNull();
+    expect(closeUps(400, 300)).toBeNull();
+    for (const [width, height] of [[4200, 2800], [8160, 6120], [2401, 2401], [1170, 12_001], [9000, 301], [3000, 640]]) {
+      const pieces = closeUps(width, height);
+      if (!pieces) throw new Error("No pieces");
+      const { places, cols, rows } = pieces;
+      expect(places).toHaveLength(cols * rows);
+      expect(places.length).toBeLessThanOrEqual(20);
+      expect(places.length).toBeGreaterThanOrEqual(Math.min(12, Math.floor(width / 512) * Math.max(1, Math.floor(height / 512))));
+      expect([pieces.width % 2, pieces.height % 2]).toEqual([0, 0]);
+      for (const { x, y } of places) {
+        expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+        expect(x + pieces.width).toBeLessThanOrEqual(width);
+        expect(y + pieces.height).toBeLessThanOrEqual(height);
+      }
+      // No piece lies on another one.
+      if (cols > 1) expect(places[1].x - places[0].x).toBeGreaterThanOrEqual(pieces.width);
+      if (rows > 1) expect(places[cols].y - places[0].y).toBeGreaterThanOrEqual(pieces.height);
+    }
+    // A line has nothing to look at.
+    expect(closeUps(6000, 9)).toBeNull();
   });
 
   it("only gives 100 to a perfect copy", () => {

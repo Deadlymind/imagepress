@@ -142,12 +142,48 @@ export function colourLikeness(a: Float32Array, b: Float32Array): number {
   return 1 - Math.min(1, Math.max(0, shift - COLOUR_SLACK) * COLOUR_WEIGHT);
 }
 
+/** Longest side of a picture that is compared as a whole. */
+const MOST_COMPARED = 1200;
+
 /** The size at which two pictures are compared: half size, as seen on a screen, within reason. */
 export function comparisonSize(width: number, height: number): { width: number; height: number } {
   const longest = Math.max(width, height);
-  const target = Math.min(longest, Math.min(1200, Math.max(600, Math.round(longest / 2))));
+  const target = Math.min(longest, Math.min(MOST_COMPARED, Math.max(600, Math.round(longest / 2))));
   const scale = target / longest;
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** Side of the pieces that are looked at closely, in pixels of the picture, and about how many there are. */
+const PIECE = 512;
+const PIECES = 16;
+
+export interface CloseUps {
+  /** Size of each piece in pixels of the picture. Both are even numbers. */
+  width: number;
+  height: number;
+  /** Pieces side by side, and one below the other. */
+  cols: number;
+  rows: number;
+  /** Where each piece begins, row by row. */
+  places: { x: number; y: number }[];
+}
+
+/**
+ * Which pieces of a large picture to compare at half size as well. As a whole it is compared at a
+ * quarter of its size or less, where coarse blocks melt into smooth areas: a photo of 24 megapixels
+ * passed at quality 35, and looked it as soon as somebody zoomed in. Smaller pictures need none.
+ */
+export function closeUps(width: number, height: number): CloseUps | null {
+  if (Math.max(width, height) <= 2 * MOST_COMPARED || Math.min(width, height) < 2 * SQUARE) return null;
+  const even = (side: number) => 2 * Math.floor(Math.min(PIECE, side) / 2);
+  const piece = { width: even(width), height: even(height) };
+  const cols = Math.min(Math.floor(width / piece.width), Math.max(1, Math.round(Math.sqrt((PIECES * width) / height))));
+  const rows = Math.min(Math.floor(height / piece.height), Math.max(1, Math.round(PIECES / cols)));
+  const places = Array.from({ length: cols * rows }, (_, i) => ({
+    x: Math.round((((i % cols) + 0.5) * width) / cols - piece.width / 2),
+    y: Math.round(((Math.floor(i / cols) + 0.5) * height) / rows - piece.height / 2),
+  }));
+  return { ...piece, cols, rows, places };
 }
 
 /** A score for people: 98.8 of 100. Never says 100 unless nothing changed. */

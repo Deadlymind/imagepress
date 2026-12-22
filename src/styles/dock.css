@@ -343,8 +343,15 @@ body:has(.dock) {
   color: var(--muted);
 }
 
+/* On a large screen the bars get the room, not the names. */
+@container dock (min-width: 1300px) {
+  .rows-head,
+  .row {
+    grid-template-columns: minmax(285px, 480px) minmax(170px, 1fr) 72px 124px;
+  }
+}
 /* Half the marks are enough where the scale is short, and none where it is shorter still. */
-@container dock (max-width: 940px) {
+@container dock (max-width: 1030px) {
   .ruler span:nth-child(even) {
     display: none;
   }
@@ -746,5 +753,28 @@ body:has(.dock) {
   }
   .slit-room {
     position: static;
+  }
+}
+/* There the scale is one row, and the picture takes exactly what is left. */
+@media (max-height: 520px) and (min-width: 641px) {
+  .dock {
+    --stage: clamp(150px, 100svh - var(--beam) - var(--head) - var(--bed), 300px);
+  }
+  .dock-bed .bed-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 20px;
+  }
+  .dock-bed .bed-facts {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .dock-bed .bed-doors {
+    grid-column: auto;
+    flex-wrap: nowrap;
+  }
+  .dock-bed .bed-doors .btn {
+    min-height: 48px;
+    padding: 6px 16px;
+    font-size: 16px;
   }
 }

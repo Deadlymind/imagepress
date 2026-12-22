@@ -191,6 +191,28 @@
   gap: 8px;
 }
 
+/* A small laptop under the bars of its browser: a step smaller, so that the whole press is on screen. */
+@media (max-height: 700px) and (min-width: 1081px) {
+  .press {
+    --least: 500px;
+    --photo: 170px;
+  }
+  .press-title {
+    font-size: calc(clamp(44px, 9.6vh, 68px) * var(--fit));
+  }
+  .plate {
+    padding-block: 16px 36px;
+  }
+  .plate .lead {
+    margin-block-start: 8px;
+  }
+  .bed-row {
+    padding-block: 12px 14px;
+  }
+  .bed-weight {
+    font-size: 86px;
+  }
+}
 @media (max-width: 1080px) {
   .bed-row {
     grid-template-columns: auto minmax(0, 1fr);

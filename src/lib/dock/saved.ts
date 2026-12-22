@@ -1,5 +1,6 @@
 /** What the app keeps on this device, and how to clear it. The privacy page shows and uses this. */
 import { readKey, removeKey } from "@/kit";
+import { asideOf } from "@/kit/keep";
 import { forgetSettings, loadSettings, saveSettings } from "../image/settings";
 import { joinTallies } from "../image/tally";
 import type { OwnSettings } from "../image/types";
@@ -23,18 +24,24 @@ export interface KeptBatch {
   items: KeptItem[];
 }
 
-export async function keptImages(): Promise<number> {
-  try {
-    const draft = await readKey<{ value?: Partial<KeptBatch> }>(BATCH);
-    return draft?.value?.items?.length ?? 0;
-  } catch {
-    return 0;
-  }
+/** The batch as it was changed last, and the one of another tab if that had different work. */
+const DRAFTS = [BATCH, asideOf(BATCH)];
+
+/** The images that stored batches speak of. */
+export async function keptIds(): Promise<ReadonlySet<string>> {
+  const drafts = await Promise.all(DRAFTS.map((name) => readKey<{ value?: Partial<KeptBatch> }>(name)));
+  return new Set(drafts.flatMap((draft) => draft?.value?.items ?? []).map(({ id }) => id));
 }
+
+export const keptImages = (): Promise<number> =>
+  keptIds().then(
+    ({ size }) => size,
+    () => 0,
+  );
 
 export async function clearWork(): Promise<void> {
   leaveDock(null);
-  await removeKey(BATCH);
+  await Promise.all(DRAFTS.map(removeKey));
   await keepFiles(new Map());
 }
 

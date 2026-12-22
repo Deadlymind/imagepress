@@ -11,7 +11,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "How does “Keep the look” find the smallest file?",
-        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM), at about the size you see on a screen. The worst spots of the picture count extra, and colours are checked as well. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
+        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM), at about the size you see on a screen. Large pictures are compared close up as well. The worst spots of the picture count extra, and colours are checked too. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
       },
       {
         q: "What does the similarity score mean?",

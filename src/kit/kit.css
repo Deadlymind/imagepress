@@ -26,6 +26,9 @@
 /* Sheets */
 html:has(.k-sheet[open]) {
   overflow: hidden;
+}
+/* The page keeps the room of its scrollbar, if it has one, so nothing moves. */
+html[data-k-scrolls]:has(.k-sheet[open]) {
   scrollbar-gutter: stable;
 }
 .k-sheet {
@@ -465,6 +468,24 @@ html:has(.k-sheet[open]) {
   gap: 8px;
   padding-inline: 12px;
   pointer-events: none;
+}
+/* Inside a window, whose own rules must not reach them. */
+.k-toasts.k-toasts[popover] {
+  position: fixed;
+  inset-block-start: auto;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+.k-toasts.k-toasts::backdrop {
+  display: none;
 }
 .k-toast {
   display: flex;

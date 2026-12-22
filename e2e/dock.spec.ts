@@ -115,6 +115,54 @@ test("has everything as it was after a look at another page", async ({ page }) =
   expect(problems).toEqual([]);
 });
 
+test("keeps the work of two tabs apart, and offers the other one", async ({ page, context }) => {
+  const problems = await open(page);
+  await page.waitForTimeout(1300);
+  const second = await context.newPage();
+  const others = watch(second);
+  await second.goto("/compress/");
+  await pressed(second, 2);
+  // What changes in the first second is taken for the work of the app itself.
+  await second.waitForTimeout(1300);
+  await second.getByRole("button", { name: "Remove lamp.png" }).click();
+  await expect(rows(second)).toHaveCount(1);
+  await second.waitForTimeout(1300);
+
+  // The first tab knows nothing of that and goes on with its own.
+  await add(page, png(300, 200, (x, y) => [90 + 60 * Math.sin(x / 11), 140 + 50 * Math.cos(y / 9), 170, 255], "quay.png"));
+  await pressed(page, 3);
+  await page.waitForTimeout(1300);
+  expect(problems).toEqual([]);
+  await page.close();
+
+  await second.reload();
+  await pressed(second, 3);
+  expect(await names(second)).toEqual(["harbour.png", "lamp.png", "quay.png"]);
+  await expect(second.locator(".k-toasts")).toContainText("You also changed this in another tab.");
+  await shoot(second, "dock-other-tab");
+  await second.getByRole("button", { name: "Show the other one" }).click();
+  await expect(rows(second)).toHaveCount(1);
+  expect(await names(second)).toEqual(["harbour.png"]);
+  await second.waitForTimeout(1300);
+  await second.getByRole("button", { name: "Switch back" }).click();
+  await pressed(second, 3);
+  expect(await names(second)).toEqual(["harbour.png", "lamp.png", "quay.png"]);
+
+  // A look at another page brings no second offer, a new visit does. The files of both are still there.
+  await second.waitForTimeout(1300);
+  await second.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
+  await second.waitForURL("**/faq/");
+  await second.goBack();
+  await pressed(second, 3);
+  await expect(second.getByRole("button", { name: "Show the other one" })).toHaveCount(0);
+  await second.reload();
+  await pressed(second, 3);
+  await second.getByRole("button", { name: "Show the other one" }).click();
+  await expect(rows(second)).toHaveCount(1);
+  await pressed(second, 1);
+  expect(others).toEqual([]);
+});
+
 test("forgets settings and recipes at once when asked to", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "JPEG" }).check();
@@ -401,6 +449,9 @@ test("presses a photo of fifty megapixels", async ({ page }) => {
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   report("large", { before: photo.length, after: await total(page), done: Date.now() - start });
+  // Seen small, quality 21 would do. Close up it shows, so the press stops well above that.
+  const strength = Number(/Quality (\d+)/.exec(await rows(page).first().innerText())?.[1]);
+  expect(strength).toBeGreaterThan(50);
   await settle(page, 400);
   await shoot(page, "dock-fifty");
   const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download", exact: true }).click());

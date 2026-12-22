@@ -3,8 +3,8 @@
  * changes. The list of written files always goes first, so a tab that is closed halfway leaves
  * nothing behind that the next visit does not know about.
  *
- * All tabs share this shelf, and the one that changed something last fills it. So the list is read
- * again each time, and only one tab works on it at once.
+ * All tabs share this shelf, and two of them may work on different batches. So the list is read again
+ * each time, only one tab works on it at once, and what a stored batch speaks of stays.
  */
 import { readKey, removeKey, writeKey } from "@/kit";
 
@@ -21,11 +21,14 @@ async function alone(work: () => Promise<void>): Promise<void> {
   else await work();
 }
 
-/** Makes the shelf hold exactly these files. Calls wait for each other. */
-export function keepFiles(files: ReadonlyMap<string, File>): Promise<void> {
+const none = async (): Promise<ReadonlySet<string>> => new Set();
+
+/** Makes the shelf hold these files and those that are `needed` elsewhere, and no others. Calls wait for each other. */
+export function keepFiles(files: ReadonlyMap<string, File>, needed = none): Promise<void> {
   const work = async () => {
     const have = new Set(await readKey<string[]>(INDEX));
-    const gone = [...have].filter((id) => !files.has(id));
+    const others = await needed();
+    const gone = [...have].filter((id) => !files.has(id) && !others.has(id));
     const fresh = [...files.keys()].filter((id) => !have.has(id));
     if (!gone.length && !fresh.length) return;
     for (const id of gone) await removeKey(keyOf(id));
