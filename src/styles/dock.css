@@ -4,13 +4,17 @@
 */
 body:has(.dock) {
   --page: 100vw;
+  /* The scale measures itself and sets this again. */
+  --bed: 134px;
+}
+/* Messages lie above the scale, not on its words. */
+body:has(.dock) .k-toasts {
+  inset-block-end: calc(var(--bed) + 12px);
 }
 .dock {
   /* The open slot between the plate and the picture. */
   --slot: 16px;
   --head: calc(68px + var(--slot));
-  /* The scale measures itself and sets this again. */
-  --bed: 134px;
   /* The picture takes what is left above three rows of the list. */
   --stage: clamp(190px, 100svh - 624px, 42svh);
   --cover: calc(var(--head) + var(--stage) + 58px);
@@ -57,10 +61,11 @@ body:has(.dock) {
   transform: translateY(var(--slot));
 }
 .dock-title {
+  --wdth: 104;
   margin-inline-end: auto;
   font-family: var(--display);
   font-weight: 750;
-  font-variation-settings: "wdth" 104;
+  font-variation-settings: "wdth" var(--wdth);
   font-size: 24px;
   line-height: 1.15;
 }
@@ -273,7 +278,9 @@ body:has(.dock) {
   font-weight: 750;
   font-variation-settings: "wdth" 84;
   font-size: 27px;
+  line-height: 1.2;
   text-align: end;
+  white-space: nowrap;
 }
 .row-actions {
   position: relative;
@@ -316,7 +323,7 @@ body:has(.dock) {
   }
   .row {
     grid-template-columns: minmax(0, 1fr) 0 auto;
-    gap: 10px 12px;
+    gap: 10px 4px;
   }
   .row-weight {
     grid-row: 2;
@@ -466,6 +473,10 @@ body:has(.dock) {
       translate: 60px 0;
     }
   }
+  /* The open sheet lies above everything, so messages keep beside it. */
+  body:has(.dock-side:popover-open) .k-toasts {
+    inset-inline-end: min(420px, 100vw);
+  }
   [dir="rtl"] .dock-side:popover-open {
     @starting-style {
       translate: -60px 0;
@@ -519,11 +530,22 @@ body:has(.dock) {
   }
 }
 @media (max-width: 900px) {
+  .dock-title {
+    --wdth: clamp(64, 104 * 36 / var(--letters, 36), 104);
+    font-size: 22px;
+  }
   .dock-bed .bed-doors .btn-red {
     flex: 1;
   }
 }
 @media (max-width: 640px) {
+  body:has(.dock-side:popover-open) .k-toasts {
+    inset-inline-end: 0;
+    inset-block-end: calc(var(--sheet-height) + 12px);
+  }
+  body:has(.dock) {
+    --sheet-height: min(62dvh, 600px);
+  }
   .dock {
     --slot: 10px;
     --head: calc(56px + var(--slot));
@@ -541,11 +563,12 @@ body:has(.dock) {
     gap: 0;
   }
   .dock-title {
+    /* Worked out so that every language fits in one line, from 360 pixels on. */
+    --wdth: clamp(50, 3788 / var(--letters, 35) - 17, 92);
     height: var(--title);
     margin: 0;
     padding-block-start: 10px;
     font-size: 17px;
-    font-variation-settings: "wdth" 92;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -602,14 +625,36 @@ body:has(.dock) {
   }
   .dock-bed .bed-doors .btn {
     min-height: 50px;
-    padding-inline: 14px;
+    padding: 5px 14px;
     font-size: 17px;
+    overflow-wrap: normal;
+  }
+  .dock-bed .bed-doors .btn-red {
+    flex: 1 1 auto;
+  }
+  /*
+    When the words on the red button need the room, this one gives way: its own word falls to a second
+    line, out of sight, and the sign stays. Screen readers still hear the word.
+  */
+  .dock-bed .bed-settings {
+    flex: 0 100000 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0 10px;
+    height: 50px;
+    min-width: 50px;
+    padding-block: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .bed-settings > svg {
+    height: 48px;
   }
   /* A sheet from below, low enough to see the picture change. */
   .dock-side {
     inset: auto 0 0;
     width: 100vw;
-    height: min(62dvh, 600px);
+    height: var(--sheet-height);
     border-inline-start: 0;
     border-block-start: 6px solid var(--steel);
   }
@@ -631,7 +676,7 @@ body:has(.dock) {
   }
 }
 @media (max-height: 800px) and (min-width: 641px) {
-  .dock {
+  body:has(.dock) {
     --bed: 104px;
   }
   .dock-bed .bed-row {

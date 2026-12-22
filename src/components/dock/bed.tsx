@@ -31,13 +31,17 @@ export function Bed({ totals, ready, files, saving, onSave, onStop, onApply, lik
   const lang = useLocale();
   const saved = useStored(tally);
   const jaw = useRef<HTMLElement>(null);
-  // Long words or a notice make it taller; the settings beside the list have to end where it begins.
+  // Long words or a notice make it taller; the settings beside the list and the messages above it have to end where it begins.
   useEffect(() => {
     const element = jaw.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => element.parentElement?.style.setProperty("--bed", `${element.offsetHeight}px`));
+    const page = document.body.style;
+    const observer = new ResizeObserver(() => page.setProperty("--bed", `${element.offsetHeight}px`));
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      page.removeProperty("--bed");
+    };
   }, []);
   const { images, working, stale, before, after } = totals;
   const share = before > 0 ? after / before : 1;

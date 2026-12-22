@@ -22,7 +22,13 @@ function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = 
   let format = sizeFormats.get(key);
   if (!format) {
     format = new Intl.NumberFormat(lang, {
-      style: "unit", unit: units[unit], useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits,
+      style: "unit",
+      unit: units[unit],
+      // In Arabic the short megabyte has two letters, but the short kilobyte is a whole word. The narrow forms are alike.
+      unitDisplay: lang === "ar" ? "narrow" : "short",
+      useGrouping: false,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
     sizeFormats.set(key, format);
   }

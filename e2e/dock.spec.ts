@@ -3,9 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { webpChunks } from "../src/lib/image/containers";
 import { gif, webp } from "../src/lib/image/fixtures";
 import { png, type Sample, samples } from "./samples";
-import { settle, shoot, watch } from "./site";
+import { settle, shoot, sizes, watch } from "./site";
 
 const rows = (page: Page) => page.locator(".rows-list > .row");
 const total = (page: Page) => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight));
@@ -24,8 +25,11 @@ const sizeOf = (bytes: Buffer) => {
   throw new Error("No size");
 };
 
-/** The chunks of a WebP file that hold the picture itself, without the header of the file. */
-const pictureIn = (file: Buffer) => [...file.subarray(12)];
+/** The chunks of a WebP file that hold the picture itself. The browser may add a colour profile, which has no place in a frame. */
+const pictureIn = (file: Buffer) =>
+  webpChunks(file)
+    .filter(({ type }) => ["ALPH", "VP8 ", "VP8L"].includes(type))
+    .flatMap(({ start, end }) => [...file.subarray(start, end)]);
 
 /** Two small pictures with enough in them that quality matters. */
 const harbour = () => png(720, 480, (x, y) => [128 + 90 * Math.sin(x / 9 + y / 31), 120 + 80 * Math.sin(y / 7), 150 + 60 * Math.cos((x + y) / 13), 255], "harbour.png");
@@ -240,9 +244,9 @@ test("leaves an animation whole when it can, and says so when it cannot", async 
   const frame = Uint8Array.from([0, 0, 0, 0, 0, 0, ...size, 100, 0, 0, 0, ...pictureIn(still)]);
   const film = webp(["VP8X", Uint8Array.from([2, 0, 0, 0, ...size])], ["ANIM", new Uint8Array(6)], ["ANMF", frame], ["ANMF", frame]);
   await add(page, { name: "wave.webp", mimeType: "image/webp", buffer: Buffer.from(film) }, { name: "wave.gif", mimeType: "image/gif", buffer: Buffer.from(gif(2)) });
-  await pressed(page, 2);
-  await expect(rows(page).first()).toContainText("Animation, left as it was");
-  await expect(rows(page).nth(1)).toContainText("Only the first frame was kept");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Animation, left as it was", { timeout: 30_000 });
+  await expect(rows(page).nth(1)).toContainText("Only the first frame was kept", { timeout: 30_000 });
   const { name, bytes } = await saved(page, () => rows(page).first().getByRole("button", { name: /^Download/ }).click());
   expect(name).toBe("wave-min.webp");
   expect(bytes.equals(Buffer.from(film))).toBe(true);
@@ -323,6 +327,37 @@ test("keeps settings under a name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveCount(0);
   await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("remembers how far down each page of the settings was", async ({ page }) => {
+  await open(page);
+  const settings = page.locator(".side-scroll");
+  const place = () => settings.evaluate((element) => Math.round(element.scrollTop));
+  await settings.evaluate((element) => element.scrollTo(0, 400));
+  expect(await place()).toBe(400);
+  await page.getByRole("tab", { name: "This image" }).click();
+  expect(await place()).toBe(0);
+  await page.getByRole("tab", { name: "All images" }).click();
+  expect(await place()).toBe(400);
+});
+
+test("keeps messages in sight while the settings are open on a phone", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await open(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).tap();
+  await page.getByRole("button", { name: "Save as a recipe" }).tap();
+  await page.getByRole("textbox", { name: "Name of the recipe" }).fill("Shop tiles");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Delete", exact: true }).tap();
+  const undo = page.locator(".k-toast").filter({ hasText: "Recipe deleted" }).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await settle(page, 400);
+  await shoot(page, "dock-phone-message");
+  // This fails when the sheet lies on top of it.
+  await undo.tap();
+  await expect(page.getByRole("button", { name: "Shop tiles", includeHidden: true })).toHaveAttribute("aria-pressed", "true");
+  await context.close();
 });
 
 test("counts what it has taken off, once for each image", async ({ page }) => {

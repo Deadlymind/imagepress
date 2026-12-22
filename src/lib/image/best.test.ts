@@ -76,7 +76,10 @@ describe("the best format for each image", () => {
   it("does not look for the colours of a hopeless PNG, unless nothing else keeps the look", async () => {
     const hopeless = await run("look", { jpeg: { bytes: 100 }, png: { bytes: 90 } }, 900);
     expect(hopeless.result.format).toBe("jpeg");
-    expect(hopeless.result.tried.at(-1)).toEqual({ format: "png", bytes: 900, score: 100 });
+    // Only a wanted size makes the looks a question; there it is said that a PNG loses nothing.
+    expect(hopeless.result.tried.at(-1)).toEqual({ format: "png", bytes: 900, score: null });
+    const heavy = await run("target", { jpeg: { bytes: 100 }, png: { bytes: 90 } }, 900);
+    expect(heavy.result.tried.at(-1)).toEqual({ format: "png", bytes: 900, score: 100 });
     const needed = await run("look", { jpeg: { bytes: 100, goalMet: false }, png: { bytes: 900 } }, 900);
     expect(needed.result.format).toBe("png");
   });

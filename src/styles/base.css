@@ -55,10 +55,6 @@ li,
 dd {
   text-wrap: pretty;
 }
-/* Japanese has no spaces; headings and buttons break between phrases instead of inside words. */
-:lang(ja) :is(h1, h2, h3, b, button, .btn, .lead) {
-  word-break: auto-phrase;
-}
 img,
 svg,
 canvas {
@@ -243,6 +239,7 @@ select {
   border: 0;
   background: none;
   font-weight: 600;
+  text-align: start;
   text-decoration: underline;
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;

@@ -12,6 +12,7 @@ import { setPendingFiles } from "@/lib/pending-files";
 import { useLocale } from "@/use-locale";
 import { usePress } from "./use-press";
 
+const TITLE = "Press the weight out of your images";
 const STEPS: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
 
 /**
@@ -88,8 +89,8 @@ export function PressHouse({ before, children }: { before: number; children: Rea
         {/* With a mouse the whole plate can be dragged; fingers use the grip, so the page still scrolls. */}
         <div className="plate on-steel" onPointerDown={(event) => (event.pointerType === "mouse" ? grab(event) : undefined)} {...byHand}>
           <div className="wrap">
-            <h1 id="press-title" className="pressed press-title">
-              Press the weight out of your images
+            <h1 id="press-title" className="pressed press-title" style={{ "--letters": t(TITLE).length } as CSSProperties}>
+              {TITLE}
             </h1>
             <p className="lead">Compress, resize and convert images in your browser. Nothing is uploaded.</p>
           </div>

@@ -23,7 +23,7 @@ export function Beam() {
       <div className="wrap beam-row">
         <Link className="beam-name" href="/" translate="no">
           <img src="/icon.svg" alt="" width={34} height={34} />
-          {siteConfig.name}
+          <span>{siteConfig.name}</span>
         </Link>
         <button type="button" className="icon-btn beam-menu" popoverTarget="pages" aria-label="Open menu">
           <Menu size={22} strokeWidth={1.9} aria-hidden="true" />

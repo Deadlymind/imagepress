@@ -61,7 +61,7 @@ export async function pressBest({ formats, mode, plan, press, lossless, similari
         // While no other format keeps the look, a PNG may weigh what it wants.
         const needed = mode === "look" && !best.facts.goalMet;
         if (!needed && bytes > best.facts.bytes * MOST_FROM_COLOURS) {
-          tried.push({ format, bytes, score: 100 });
+          tried.push({ format, bytes, score: mode === "target" ? 100 : null });
           continue;
         }
       }

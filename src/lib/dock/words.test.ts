@@ -3,7 +3,7 @@ import { formatBytes, formatMark } from "../format";
 import { DEFAULT_SETTINGS } from "../image/settings";
 import { readArrival, withoutWish } from "./arrival";
 import type { Totals } from "./totals";
-import { recipeText, tallyText, verdictOf } from "./words";
+import { listOf, recipeText, tallyText, verdictOf } from "./words";
 
 const batch = (change: Partial<Totals>): Totals => ({ images: 3, done: 3, working: 0, failed: 0, stopped: 0, stale: 0, before: 2_000_000, after: 500_000, ...change });
 const nothing = { images: 0, before: 0, after: 0, since: null };
@@ -12,6 +12,12 @@ describe("what the dock says", () => {
   it("writes weights as people read them", () => {
     expect([0, 999, 1000, 9_940, 9_960, 999_400, 999_600, 1_250_000, 999_600_000].map((bytes) => formatBytes(bytes))).toEqual(["0 B", "999 B", "1.0 KB", "9.9 KB", "10 KB", "999 KB", "1.00 MB", "1.25 MB", "1.00 GB"]);
     expect([100_000, 250_000, 1_000_000, 1_500_000, 20_000_000, 500].map((bytes) => formatMark(bytes))).toEqual(["100 KB", "250 KB", "1 MB", "1.5 MB", "20 MB", "500 B"]);
+  });
+
+  it("keeps weights and lists short in every language", () => {
+    expect(formatBytes(747_000, "ar")).toContain("ك.ب");
+    expect(formatBytes(2_080_000, "ar")).toContain("م.ب");
+    expect(["en", "fr", "ar", "ja"].map((lang) => listOf(["JPEG", "2400", "1 MB"], lang))).toEqual(["JPEG, 2400, 1 MB", "JPEG, 2400, 1 MB", "JPEG، 2400، 1 MB", "JPEG、2400、1 MB"]);
   });
 
   it("sums the batch up in a figure and a sentence", () => {

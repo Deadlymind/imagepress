@@ -1,6 +1,6 @@
 "use client";
 import { ChevronDown, ClipboardPaste, FolderPlus, ImagePlus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { useImages } from "@/components/shell/use-images";
 import { t } from "@/i18n";
 import { runCommand, toast, useCommands } from "@/kit";
@@ -23,6 +23,15 @@ import { useDock } from "./use-dock";
 import { useExport } from "./use-export";
 
 const TITLE = "Compress, resize and convert images";
+/** The more letters a language needs, the narrower they are. */
+function Title() {
+  useLocale();
+  return (
+    <h1 className="dock-title" style={{ "--letters": t(TITLE).length } as CSSProperties}>
+      {TITLE}
+    </h1>
+  );
+}
 
 /** The pictures on the clipboard, through the button. Ctrl+V goes another way and needs no permission. */
 async function readClipboard(): Promise<File[] | null> {
@@ -120,7 +129,7 @@ function Workspace() {
           <i />
         </span>
         <div className="dock-plate">
-          <h1 className="dock-title">{TITLE}</h1>
+          <Title />
           <div className="dock-tools" role="toolbar" aria-label={t("Batch")}>
             <button type="button" className="btn" onClick={images.pick}>
               <ImagePlus size={19} strokeWidth={1.9} aria-hidden="true" />
@@ -135,10 +144,10 @@ function Workspace() {
               <ClipboardPaste size={20} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button type="button" className="icon-btn" aria-label={t("Undo")} title={t("Undo")} disabled={!dock.canUndo} onClick={() => runCommand("undo")}>
-              <Undo2 size={20} strokeWidth={1.9} aria-hidden="true" />
+              <Undo2 className="turns" size={20} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button type="button" className="icon-btn" aria-label={t("Redo")} title={t("Redo")} disabled={!dock.canRedo} onClick={() => runCommand("redo")}>
-              <Redo2 size={20} strokeWidth={1.9} aria-hidden="true" />
+              <Redo2 className="turns" size={20} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button type="button" className="icon-btn" aria-label={t("Clear the list")} title={t("Clear the list")} disabled={!list.length} onClick={dock.clear}>
               <Trash2 size={19} strokeWidth={1.9} aria-hidden="true" />
@@ -200,7 +209,7 @@ export function Dock() {
     <div className="dock">
       <div className="dock-head on-steel">
         <div className="dock-plate">
-          <h1 className="dock-title">{TITLE}</h1>
+          <Title />
         </div>
       </div>
       <div className="dock-main">

@@ -80,7 +80,10 @@
 .tag {
   position: absolute;
   inset-block-start: 22px;
+  /* Each keeps to its half: long words put the weight under the label. */
+  max-width: calc(50% - var(--side) - 4px);
   display: flex;
+  flex-wrap: wrap;
   font-size: 16px;
   line-height: 1.3;
   pointer-events: none;
@@ -100,6 +103,7 @@
 }
 .tag-after {
   right: 28px;
+  justify-content: flex-end;
 }
 .tag-after > b {
   background: var(--red);

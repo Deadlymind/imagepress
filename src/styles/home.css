@@ -74,6 +74,8 @@
   font-weight: 600;
 }
 .lanes {
+  /* Room for the weight behind the longest bar. */
+  --label: 124px;
   display: grid;
   gap: 26px;
   align-content: start;
@@ -106,7 +108,7 @@
 .lane-bar i {
   flex: none;
   height: 100%;
-  width: calc(var(--share) * (100% - 124px));
+  width: calc(var(--share) * (100% - var(--label)));
   min-width: 3px;
   background: var(--red);
   transition: width 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -353,7 +355,7 @@
   .lane-name strong {
     font-size: 21px;
   }
-  .lane-bar i {
-    width: calc(var(--share) * (100% - 104px));
+  .lanes {
+    --label: 104px;
   }
 }

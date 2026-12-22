@@ -33,9 +33,10 @@ test.describe("the press on the home page", () => {
     await page.goto("/");
     await atRest(page);
     const [start, wide] = [await weightOf(page), await widthOfTitle(page)];
+    const first = await quality(page);
     await slider(page).focus();
     await page.keyboard.press("ArrowDown");
-    await expect(slider(page)).toHaveAttribute("aria-valuenow", String((await quality(page)) || 0));
+    await expect(slider(page)).toHaveAttribute("aria-valuenow", String(first - 1));
     await page.keyboard.press("End");
     await expect(slider(page)).toHaveAttribute("aria-valuenow", "5");
     await expect.poll(() => weightOf(page)).toBeLessThan(start / 2);

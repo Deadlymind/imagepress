@@ -37,6 +37,9 @@
   letter-spacing: -0.01em;
   text-decoration: none;
 }
+.beam-name span {
+  white-space: nowrap;
+}
 .beam-name img {
   border-radius: 7px;
   outline: 1px solid var(--steel-line);
@@ -131,6 +134,12 @@
   .beam :is(.k-loadout, .icon-btn) {
     width: 42px;
     height: 44px;
+  }
+}
+@media (max-width: 380px) {
+  .beam-name {
+    font-variation-settings: "wdth" 92;
+    font-size: 18px;
   }
 }
 

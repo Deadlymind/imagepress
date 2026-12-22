@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
-import { colourCount, formatBytes, formatScore } from "@/lib/format";
+import { strengthOf } from "@/lib/dock/words";
+import { formatBytes } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
 import { pressOnce } from "@/lib/image/press-once";
 import { loadSample, SAMPLES, type SampleImage } from "@/lib/image/samples";
@@ -72,15 +73,7 @@ export function Contest() {
   const allIn = formats.every((format) => lanes[format] && !["waiting", "working"].includes(lanes[format].state));
   const best = allIn && weights.length ? weights.reduce((a, b) => (b.bytes < a.bytes ? b : a)).format : null;
 
-  const detail = (lane: Lane | undefined): string => {
-    if (lane?.state === "done") {
-      const { quality, colors, score } = lane.output;
-      const how = quality !== null ? t("Quality {quality}", { quality }) : colors !== null ? colourCount(colors) : t("Every pixel kept");
-      return score === null || score >= 100 ? how : t("{how}, similarity {score}", { how, score: formatScore(score, locale) });
-    }
-    if (lane?.state === "failed") return t("This image could not be processed.");
-    return t("On the press");
-  };
+  const detail = (lane: Lane | undefined): string => (lane?.state === "done" ? strengthOf(lane.output, false, locale) : lane?.state === "failed" ? t("This image could not be processed.") : t("On the press"));
 
   return (
     <section ref={section} className="contest" aria-labelledby="contest-title">

@@ -6,8 +6,9 @@ import type { Tally } from "../image/tally";
 import type { EncodeSettings, ProcessOutput } from "../image/types";
 import type { Totals } from "./totals";
 
-/** "JPEG, 2400 × 1600, 2.08 MB" with the separators of the language. */
-export const listOf = (parts: readonly string[], lang = locale()): string => new Intl.ListFormat(lang, { type: "unit", style: "long" }).format(parts);
+const COMMAS: Record<string, string> = { ar: "، ", ur: "، ", ja: "、", zh: "、" };
+/** "JPEG, 2400 × 1600, 2.08 MB" with the comma of the language. The browser's own lists would say "and" before the last one. */
+export const listOf = (parts: readonly string[], lang = locale()): string => parts.join(COMMAS[lang] ?? ", ");
 
 /** "2400 × 1600", which never breaks across two lines. */
 export const pixels = (width: number, height: number): string => `${width}\u00a0×\u00a0${height}`;

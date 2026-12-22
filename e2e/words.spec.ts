@@ -38,16 +38,45 @@ async function ready(page: Page, name: string): Promise<void> {
   else await expect(page.locator('.row[data-status="done"]')).toHaveCount(3, { timeout: 60_000 });
 }
 
-/** Everything that sticks out sideways on any of the screens. */
-async function wideAt(page: Page, picture: string): Promise<string[]> {
-  const wide: string[] = [];
+/** Words that are torn, cut off or on top of each other, at the places where the room is short. */
+async function cramped(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+    const name = box(".beam-name span");
+    if (!name || name.height > 40) found.push("the name of the app breaks");
+    const [before, after] = [box(".tag-before"), box(".tag-after")];
+    if (before && after && before.right > after.left) found.push("the labels on the picture overlap");
+    const [title, plate] = [document.querySelector<HTMLElement>(".dock-title"), box(".dock-plate")];
+    if (title && plate) {
+      const { top, bottom } = title.getBoundingClientRect();
+      if (top < plate.top - 1 || bottom > plate.bottom + 1 || title.scrollWidth > title.clientWidth + 1 || title.scrollHeight > title.clientHeight + 3) found.push("the title is cut off");
+    }
+    for (const button of document.querySelectorAll<HTMLElement>(":is(.bed, .dock-bed) .btn")) if (button.offsetHeight > 76) found.push(`too many lines on a button: ${button.innerText}`);
+    const sheet = document.querySelector<HTMLElement>(".side-scroll");
+    if (sheet && sheet.scrollWidth > sheet.clientWidth + 1) found.push("the settings scroll sideways");
+    return found;
+  });
+}
+
+/** Everything that does not fit on one of the screens. */
+async function misfits(page: Page, picture: string): Promise<string[]> {
+  const list: string[] = [];
   for (const screen of SCREENS) {
     await page.setViewportSize(screen);
     await settle(page, 350);
-    for (const found of await overflow(page)) wide.push(`${screen.width}: ${found}`);
+    for (const found of [...(await overflow(page)), ...(await cramped(page))]) list.push(`${screen.width}: ${found}`);
     await shoot(page, `${picture}-${screen.width}`);
+    // The settings are a sheet there, with the most words of the whole site.
+    const settings = page.locator(".bed-settings");
+    if (screen.width !== 390 || !(await settings.count())) continue;
+    await settings.click();
+    await settle(page, 350);
+    for (const found of await cramped(page)) list.push(`sheet: ${found}`);
+    await shoot(page, `${picture}-sheet`);
+    await page.keyboard.press("Escape");
   }
-  return wide;
+  return list;
 }
 
 for (const { name, address } of PAGES) {
@@ -59,20 +88,20 @@ for (const { name, address } of PAGES) {
     await page.goto(address);
     await ready(page, name);
     await stretch(page);
-    expect(await wideAt(page, `long-${name}`)).toEqual([]);
+    expect(await misfits(page, `long-${name}`)).toEqual([]);
   });
 
   test(`${name} fits in German and Arabic`, async ({ page }) => {
     test.setTimeout(120_000);
     const problems = watch(page);
-    const wide: string[] = [];
+    const list: string[] = [];
     for (const lang of ["de", "ar"]) {
       await page.goto(`${address}?lang=${lang}`);
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await ready(page, name);
-      wide.push(...(await wideAt(page, `${lang}-${name}`)));
+      list.push(...(await misfits(page, `${lang}-${name}`)));
     }
-    expect(wide).toEqual([]);
+    expect(list).toEqual([]);
     expect(problems).toEqual([]);
   });
 }
