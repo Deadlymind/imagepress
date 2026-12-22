@@ -34,17 +34,17 @@ const features = [
   { icon: Target, title: "Target file size", text: "Need every image under 200 KB? ImagePress searches for the best quality that fits." },
   { icon: Scaling, title: "Resize four ways", text: "Limit width and height, scale by percentage, or set an exact size. Never upscaled unless you ask." },
   { icon: Crop, title: "Cover, contain, stretch", text: "Crop to fill, pad to fit or force the dimensions when you need an exact size." },
-  { icon: SplitSquareHorizontal, title: "Before and after slider", text: "Wipe between the original and the compressed image to check the detail yourself." },
+  { icon: SplitSquareHorizontal, title: "Before and after slider", text: "Move the slider to compare fine details before and after compression." },
   { icon: PaintBucket, title: "Background colour", text: "Choose what fills transparent areas when a PNG or SVG becomes a JPEG." },
   { icon: Cpu, title: "Background threads", text: "Encoding runs in Web Workers, so the page stays smooth and any job can be cancelled." },
   { icon: FileArchive, title: "ZIP download", text: "Grab one file or the whole batch as a ZIP, with a suffix or prefix on every name." },
-  { icon: SlidersHorizontal, title: "Presets that remember", text: "One-click presets for web, email, social and thumbnails. Your settings are kept for next time." },
+  { icon: SlidersHorizontal, title: "Saved preferences", text: "One-click presets for web, email, social and thumbnails. Your settings are kept for next time." },
   { icon: ClipboardPaste, title: "Paste from clipboard", text: "Copy a screenshot and press Ctrl+V. Drag and drop and the file picker work too." },
 ];
 
 const steps = [
   { icon: Upload, title: "Add your images", text: "Drop, choose or paste them. JPEG, PNG, WebP, AVIF, GIF, BMP and SVG all work." },
-  { icon: WandSparkles, title: "Pick a preset or tune", text: "Choose format, quality or target size, and how to resize. Results update live." },
+  { icon: WandSparkles, title: "Choose a preset or adjust the settings", text: "Choose format, quality or target size, and how to resize. Results update live." },
   { icon: Download, title: "Download", text: "Save single images, or everything as one ZIP. Your originals stay untouched." },
 ];
 
@@ -76,7 +76,7 @@ export default function HomePage() {
               <ShieldCheck className="size-3.5 text-brand" /> Free · No sign-up · Nothing is uploaded
             </div>
             <h1 className="text-4xl leading-[1.02] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-              Squeeze every image. <span className="text-brand">Keep every detail.</span>
+              Compress every image. <span className="text-brand">Keep every detail.</span>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-muted-foreground">
               ImagePress compresses, resizes and converts whole batches of images right in your browser. Set a quality or a
@@ -134,7 +134,7 @@ export default function HomePage() {
             <p className="text-sm font-medium text-brand">Features</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight">A full image workshop in one tab</h2>
             <p className="mt-3 text-muted-foreground">
-              Everything you would open a desktop editor for, minus the install, the upload and the waiting.
+              Adjust the format, file size and dimensions without installing software or uploading your images.
             </p>
           </div>
           <div className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
@@ -179,7 +179,7 @@ export default function HomePage() {
               work and unreleased product shots stay on your computer. There is no backend, no database, no account and no
               analytics. Re-encoding also strips camera and location metadata.
             </p>
-            <Button asChild variant="link" className="mt-2 px-0">
+            <Button asChild variant="link" className="mt-2 h-auto min-h-8 max-w-full px-0 whitespace-normal">
               <Link href="/privacy/">
                 Read the privacy policy <ArrowRight />
               </Link>
@@ -188,8 +188,8 @@ export default function HomePage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               { icon: Lock, t: "No uploads", d: "Files are read locally with the File API." },
-              { icon: Zap, t: "No waiting", d: "No upload queue and no download queue. Just your own processor." },
-              { icon: ShieldCheck, t: "No account", d: "Nothing to sign up for, nothing to leak." },
+              { icon: Zap, t: "No waiting", d: "Work at the speed of your device, without waiting for uploads or downloads." },
+              { icon: ShieldCheck, t: "No account", d: "Start compressing without creating an account." },
               { icon: FileImage, t: "Originals untouched", d: "Results are new files. Your sources are never modified." },
             ].map((x) => (
               <div key={x.t} className="rounded-xl border p-5">
@@ -227,7 +227,7 @@ export default function HomePage() {
       {/* CTA */}
       <section className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-20 text-center sm:px-6">
-          <h2 className="text-3xl font-bold tracking-tight text-balance">Ready to put your images on a diet?</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-balance">Ready to shrink your image files?</h2>
           <p className="max-w-lg text-muted-foreground">Add a batch or explore with the samples. It takes seconds and costs nothing.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" className={brandButton}>
@@ -235,7 +235,7 @@ export default function HomePage() {
                 Compress images <ArrowRight />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="h-11 px-5 text-base">
+            <Button asChild size="lg" variant="outline" className="h-auto min-h-11 max-w-full px-5 py-2 text-center text-base whitespace-normal">
               <Link href="/compress/?sample=1">Try with sample images</Link>
             </Button>
           </div>

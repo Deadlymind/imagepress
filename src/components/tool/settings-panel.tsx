@@ -239,7 +239,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
       <Section title="Format">
         <Segmented label="Output format" value={shownFormat} options={formats} onChange={(format) => patch({ format })} />
         {shownFormat === "original" && (
-          <p className="text-xs text-muted-foreground">Each image keeps its format. GIF, BMP and SVG are saved as PNG.</p>
+          <p className="text-xs text-muted-foreground">Keep the original format when possible. GIF, BMP and SVG files are saved as PNG.</p>
         )}
         {support && !support.avif && (
           <p translate="no" className="text-xs text-muted-foreground">
@@ -534,7 +534,7 @@ export function SettingsPanel({ settings, onChange, support, className }: Settin
           </div>
           <Switch id={id("live")} checked={settings.live} onCheckedChange={(live) => onChange((prev) => ({ ...prev, live }))} />
         </div>
-        <Button variant="outline" size="sm" className="h-auto min-h-7 w-full py-1" onClick={() => onChange(DEFAULT_SETTINGS)}>
+        <Button variant="outline" size="sm" className="h-auto min-h-7 w-full py-1 whitespace-normal" onClick={() => onChange(DEFAULT_SETTINGS)}>
           <RotateCcw /> Reset all settings
         </Button>
       </Section>

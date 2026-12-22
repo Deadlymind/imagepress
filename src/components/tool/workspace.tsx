@@ -295,7 +295,7 @@ export function Workspace() {
                     <p className="mt-0.5 font-heading text-2xl font-bold tracking-tight">Working…</p>
                   )}
                   <p translate="no" className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
-                    {plural(items.length, "{done} of {count} image done", "{done} of {count} images done", { done: totals.done })}
+                    {plural(items.length, "{done} of {count} complete", "{done} of {count} images complete", { done: totals.done })}
                     {totals.done > 0 && (
                       <>
                         {" · "}

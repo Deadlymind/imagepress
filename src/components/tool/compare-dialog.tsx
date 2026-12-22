@@ -33,7 +33,7 @@ export function CompareDialog({ item, originalUrl, outputName, onClose, onDownlo
             <DialogHeader>
               <DialogTitle translate="no" className="truncate pr-8 font-heading"><bdi dir="ltr">{outputName ?? displayName(item.file)}</bdi></DialogTitle>
               <DialogDescription>
-                Drag the handle, or use the arrow keys, to wipe between the original and the compressed image.
+                Drag the slider or use the arrow keys to compare the original and compressed images.
               </DialogDescription>
             </DialogHeader>
             <CompareSlider
@@ -90,7 +90,7 @@ interface CompareSliderProps {
  * dragging, touch and keyboard control without custom event handling.
  */
 export function CompareSlider({ beforeUrl, afterUrl, aspect, beforeLabel, afterLabel }: CompareSliderProps) {
-  useLocale();
+  const lang = useLocale();
   const [position, setPosition] = useState(50);
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.5;
   return (
@@ -125,7 +125,7 @@ export function CompareSlider({ beforeUrl, afterUrl, aspect, beforeLabel, afterL
         translate="no"
         aria-label={t("Comparison position")}
         aria-valuetext={t("{original}% original, {compressed}% compressed", {
-          original: Math.round(position), compressed: Math.round(100 - position),
+          original: position.toLocaleString(lang), compressed: (100 - position).toLocaleString(lang),
         })}
         className="peer absolute inset-0 z-10 size-full cursor-ew-resize opacity-0"
       />

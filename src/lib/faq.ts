@@ -16,15 +16,15 @@ export const faqs: { q: string; a: string }[] = [
     a: "Enter a size in kilobytes and ImagePress encodes each image several times, searching for the highest quality that still lands under your target. If the lowest acceptable quality is still too big, it can shrink the dimensions step by step until the file fits. You can switch that off; images that cannot reach the target are then marked \"Over target\".",
   },
   {
-    q: "What does \"Keep original format\" do?",
-    a: "Each image is saved in the format it came in: JPEG stays JPEG, PNG stays PNG, WebP stays WebP. Formats that browsers cannot write (GIF, BMP and SVG) are saved as PNG, which keeps transparency and sharp edges.",
+    q: "What happens when I choose “Original” as the output format?",
+    a: "ImagePress keeps the original format when the browser can save it. JPEG and PNG files stay in their own format. If the browser cannot encode WebP or AVIF, it tries PNG and keeps the original when converting would make the file larger. GIF, BMP and SVG files are saved as PNG to preserve transparency and sharp edges.",
   },
   {
     q: "How does PNG compression work?",
     a: "PNG is a lossless format, so the big savings come from reducing the number of colours to a palette of up to 256, the same technique dedicated PNG optimisers use. The quality slider controls the palette size. Turn off \"Reduce PNG colours\", or set quality to 100, to keep PNG output fully lossless.",
   },
   {
-    q: "Will ImagePress ever make my images bigger or blurrier?",
+    q: "Can ImagePress increase the dimensions or file size of my images?",
     a: "Images are never enlarged unless you switch on \"Allow upscaling\". If re-encoding an image in the same format and size would produce a bigger file, ImagePress keeps the original bytes and marks the image \"Already optimised\".",
   },
   {

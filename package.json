@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node scripts/fix-export.mjs",
+    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs",
     "start": "npx serve@latest out",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",

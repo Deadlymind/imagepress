@@ -33,7 +33,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "ImagePress does not use tracking or advertising cookies. Two things are saved in your browser's local storage so they persist between visits: your light or dark theme preference, and your compression settings (format, quality, resize, background colour and file naming). Neither contains image data, and you can clear them at any time from your browser settings or with “Reset all settings”.",
+      "ImagePress uses no tracking or advertising cookies. Your browser stores your language, theme and compression settings on this device. These preferences include the format, quality, dimensions, background colour and file naming options. They contain no image data. “Reset all settings” restores the default compression settings. You can clear all preferences in your browser’s site settings.",
     ],
   },
   {
@@ -65,12 +65,11 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated on December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">
-          <strong>Your images stay on your device.</strong> ImagePress has no backend: it cannot see, store or share your
-          pictures.
+          <strong>Your images stay on your device.</strong> ImagePress never receives your images and cannot view, store or share them.
         </p>
       </div>
       <div className="mt-10 space-y-10">
