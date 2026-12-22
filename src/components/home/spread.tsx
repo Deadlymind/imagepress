@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { copy } from "@/kit";
 import { formatBytes } from "@/lib/format";
 import { parcelsOf } from "@/lib/image/export";
+import { pictureMarkup } from "@/lib/image/markup";
 import { pressOnce } from "@/lib/image/press-once";
 import { loadSample, PHOTO_QUALITY, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
@@ -22,6 +23,16 @@ const settings: EncodeSettings = {
   resize: { ...DEFAULT_SETTINGS.resize, mode: "max", maxWidth: 1600, maxHeight: null },
   widths: { on: true, list: WIDTHS, shown: 800, fallback: true },
 };
+
+/** Names and widths are known before the photo is pressed, so the markup stands there from the start. */
+const MARKUP = pictureMarkup({
+  format: "webp",
+  files: WIDTHS.map((width) => ({ name: `fjord-cabins-${width}w.webp`, width })),
+  fallback: { name: "fjord-cabins-800w.jpg" },
+  width: 1600,
+  height: 1067,
+  shown: 800,
+});
 
 /** One photo in the widths a web page needs, drawn inside each other at one scale, with the markup that uses them. */
 export function Spread() {
@@ -45,7 +56,8 @@ export function Spread() {
     };
   }, [seen]);
 
-  const markup = output ? parcelsOf([{ output, original: SAMPLES[0].file }], "{name}", settings.widths, "")[0].markup : null;
+  // A browser that cannot write WebP makes other files.
+  const markup = (output && parcelsOf([{ output, original: SAMPLES[0].file }], "{name}", settings.widths, "")[0].markup) ?? MARKUP;
   const widest = WIDTHS[WIDTHS.length - 1];
   return (
     <section ref={section} className="spread" aria-labelledby="spread-title">
@@ -71,9 +83,9 @@ export function Spread() {
           </figure>
           <div className="markup">
             <pre tabIndex={0} aria-label={t("The markup for this photo")}>
-              <code>{markup ?? "<picture>\n  …\n</picture>"}</code>
+              <code>{markup}</code>
             </pre>
-            <button type="button" className="btn" disabled={!markup} onClick={() => markup && void copy(markup, t("Copied the markup"))}>
+            <button type="button" className="btn" onClick={() => void copy(markup, t("Copied the markup"))}>
               <Copy size={18} strokeWidth={1.9} aria-hidden="true" />
               Copy the markup
             </button>

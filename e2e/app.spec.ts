@@ -111,6 +111,11 @@ test("the home page works out its figures on the spot", async ({ page }) => {
   await page.goto("/");
   await atRest(page);
 
+  // Names and widths stand there before anything is pressed. At the end the files have to bear them out.
+  const code = page.locator(".markup code");
+  const promised = await code.textContent();
+  expect(promised).toContain("fjord-cabins-480w.webp 480w");
+
   await page.locator(".contest").scrollIntoViewIfNeeded();
   const lanes = page.locator(".lanes li");
   // One lane for each format this browser can write: Chrome has no AVIF encoder and says so once.
@@ -138,8 +143,8 @@ test("the home page works out its figures on the spot", async ({ page }) => {
   await expect(page.locator(".manifest-none")).toHaveText("Notes in SVG files are not read here. The pressed file carries none.", { timeout: 30_000 });
 
   await page.locator(".spread").scrollIntoViewIfNeeded();
-  await expect(page.locator(".markup code")).toContainText("fjord-cabins-480w.webp 480w", { timeout: 60_000 });
-  await expect(page.locator(".nest-size em")).toHaveCount(4);
+  await expect(page.locator(".nest-size em")).toHaveCount(4, { timeout: 60_000 });
+  expect(await code.textContent()).toBe(promised);
   await page.getByRole("button", { name: "Copy the markup" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('<source\n    type="image/webp"');
   await shoot(page, "home-spread");

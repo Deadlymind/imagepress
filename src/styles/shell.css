@@ -10,7 +10,7 @@
   border-radius: 3px;
 }
 .skip:not(:focus) {
-  clip-path: inset(50%);
+  translate: 0 -200%;
 }
 .beam {
   position: relative;
