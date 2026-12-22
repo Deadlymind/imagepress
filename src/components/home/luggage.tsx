@@ -8,7 +8,7 @@ import type { Contents } from "@/lib/image/contents";
 import { factsOf } from "@/lib/image/facts";
 import { ACCEPT_ATTR, FORMAT_LABEL } from "@/lib/image/formats";
 import { pressOnce } from "@/lib/image/press-once";
-import { displayName, loadSample, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
+import { displayName, loadSample, PHOTO_QUALITY, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
 import type { SourceFormat } from "@/lib/image/types";
 import { useLocale } from "@/use-locale";
@@ -52,8 +52,8 @@ export function Luggage() {
     setProblem(null);
     setReading(displayName(file));
     try {
-      // The sample weighs the same here as on the press above. A photo of the visitor is about the notes, so they should not take long.
-      const output = await pressOnce(file, good[0].format, own ? { ...DEFAULT_SETTINGS, mode: "quality" } : DEFAULT_SETTINGS);
+      // This is about the notes, so nobody should wait for a search. The sample weighs the same as on the press above.
+      const output = await pressOnce(file, good[0].format, { ...DEFAULT_SETTINGS, mode: "quality", quality: own ? DEFAULT_SETTINGS.quality : PHOTO_QUALITY });
       // Another photo was chosen in the meantime.
       if (mine !== turn.current) return;
       if (address.current) URL.revokeObjectURL(address.current);

@@ -6,7 +6,7 @@ import { copy } from "@/kit";
 import { formatBytes } from "@/lib/format";
 import { parcelsOf } from "@/lib/image/export";
 import { pressOnce } from "@/lib/image/press-once";
-import { loadSample, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
+import { loadSample, PHOTO_QUALITY, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
 import { detectEncoderSupport } from "@/lib/image/support";
 import type { EncodeSettings, ProcessOutput } from "@/lib/image/types";
@@ -17,6 +17,8 @@ const WIDTHS = [480, 800, 1200, 1600];
 const settings: EncodeSettings = {
   ...DEFAULT_SETTINGS,
   format: "webp",
+  mode: "quality",
+  quality: PHOTO_QUALITY,
   resize: { ...DEFAULT_SETTINGS.resize, mode: "max", maxWidth: 1600, maxHeight: null },
   widths: { on: true, list: WIDTHS, shown: 800, fallback: true },
 };

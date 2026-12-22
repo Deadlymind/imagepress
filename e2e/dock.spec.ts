@@ -152,14 +152,11 @@ test("keeps the work of two tabs apart, and offers the other one", async ({ page
   await pressed(second, 3);
   expect(await names(second)).toEqual(["harbour.png", "lamp.png", "quay.png"]);
 
-  // A look at another page brings no second offer, a new visit does. The files of both are still there.
+  // Whoever has chosen is asked once more, here after a look at another page. The files of both are still there.
   await second.waitForTimeout(1300);
   await second.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
   await second.waitForURL("**/faq/");
   await second.goBack();
-  await pressed(second, 3);
-  await expect(second.getByRole("button", { name: "Show the other one" })).toHaveCount(0);
-  await second.reload();
   await pressed(second, 3);
   await second.getByRole("button", { name: "Show the other one" }).click();
   await expect(rows(second)).toHaveCount(1);
@@ -565,16 +562,13 @@ test("gives every width of a set the quality it needs", async ({ page }) => {
   const strength = /Quality (\d+)/.exec(await rows(page).first().innerText())?.[1] ?? "";
   expect(strength).not.toBe("");
 
-  // The same quality for all widths: the wide file is the same, and the narrow one was heavier for a reason.
+  // The same quality for all widths: the wide file stays as it is, the narrow one gets lighter and would look worse.
   await page.getByRole("radio", { name: "Set the quality" }).check();
   await page.getByRole("textbox", { name: "Quality", exact: true }).fill(strength);
   await page.getByRole("textbox", { name: "Quality", exact: true }).blur();
+  await expect.poll(async () => (await weigh())[0], { timeout: 30_000 }).toBeLessThan(narrow * 0.9);
   await expect(rows(page).first()).toContainText(`Quality ${strength}`);
-  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 60_000 });
-  await pressed(page, 2);
-  const [same, asWide] = await weigh();
-  expect(asWide).toBe(wide);
-  expect(narrow).toBeGreaterThan(same * 1.1);
+  expect((await weigh())[1]).toBe(wide);
 });
 
 test("keeps words sharp and skies smooth", async ({ page }) => {

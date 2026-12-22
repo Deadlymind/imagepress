@@ -250,6 +250,10 @@
     min-height: 60px;
     padding: 8px 18px 8px 12px;
   }
+  /* The room it needs once all of it has arrived. A slow line paints the page before that, and the photo would shrink. */
+  .bed {
+    min-height: 300px;
+  }
   .bed-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;

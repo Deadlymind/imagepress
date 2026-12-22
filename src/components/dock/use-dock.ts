@@ -359,7 +359,7 @@ export function useDock() {
       setOpening(false);
       if (fresh.length && last.length) putAside(last);
       // The offer of another tab's batch belongs to the stored one. Here lies something else.
-      if (left || fresh.length) toast.dismiss(OTHER_TAB);
+      if (fresh.length) toast.dismiss(OTHER_TAB);
       else if (found.current && found.current !== kept) void changeOver(found.current);
     };
     void open();

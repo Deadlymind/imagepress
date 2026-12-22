@@ -14,6 +14,11 @@ export const SAMPLES: readonly SampleImage[] = [
   { id: "poster", file: "shoal-poster.svg", type: "image/svg+xml" },
 ];
 export const PHOTO_SMALL = "/samples/fjord-cabins-small.webp";
+/**
+ * Where the press on the home page stops by itself with this photo, in Chrome. The sections below it press the
+ * photo once at this quality instead of searching for it again, so their figures match and are there at once.
+ */
+export const PHOTO_QUALITY = 87;
 
 // The file object, not its name or type, tells a bundled sample from a user's file.
 const sampleFiles = new WeakMap<File, SampleImage>();
