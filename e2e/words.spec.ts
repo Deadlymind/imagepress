@@ -55,6 +55,8 @@ async function cramped(page: Page): Promise<string[]> {
       const { top, bottom } = title.getBoundingClientRect();
       if (top < plate.top - 1 || bottom > plate.bottom + 1 || title.scrollWidth > title.clientWidth + 1 || title.scrollHeight > title.clientHeight + 3) found.push("the title is cut off");
     }
+    const photo = box(".slit");
+    if (photo && photo.height < 149) found.push(`only ${Math.round(photo.height)} pixels are left for the photo`);
     for (const button of document.querySelectorAll<HTMLElement>(":is(.bed, .dock-bed) .btn")) if (button.offsetHeight > 76) found.push(`too many lines on a button: ${button.innerText}`);
     const sheet = document.querySelector<HTMLElement>(".side-scroll");
     if (sheet && sheet.scrollWidth > sheet.clientWidth + 1) found.push("the settings scroll sideways");

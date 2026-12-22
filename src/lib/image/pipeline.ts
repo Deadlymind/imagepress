@@ -1,6 +1,7 @@
 import { isAnimated } from "./animation";
 import { candidates, pressBest } from "./best";
 import { type AnyCanvas, canvasToBlob, contextOf, releaseCanvas, render } from "./canvas";
+import { hasWideColours } from "./colours";
 import { readBytes, readContents } from "./contents";
 import { canReduceColours, encode, keptEveryColour } from "./encode";
 import { isOpaqueFormat, OUTPUT_MIME, resolveOutputFormat } from "./formats";
@@ -84,7 +85,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   const ry = input.pixelHeight / srcHeight;
 
   const basePlan = computePlan(srcWidth, srcHeight, settings.resize);
-  const draw = (plan: RenderPlan, ground: string | null) => render(source, plan, rx, ry, ground);
+  const wide = await hasWideColours(input.original);
+  const draw = (plan: RenderPlan, ground: string | null) => render(source, plan, rx, ry, ground, wide);
 
   // The reference picture is measured once and used for every attempt.
   let judge: Judge | null = null;
@@ -180,7 +182,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
 
   const widths: Variant[] = [];
   let fallback: Variant | null = null;
-  if (settings.widths.on) {
+  // Of an animation that stays, still pictures in other widths would be something else.
+  if (settings.widths.on && !(moves && keptOriginal)) {
     const list = chooseWidths(settings.widths.list, plan.outWidth);
     const make = async (width: number, as: OutputFormat, ground: string | null, strength: number, palette: number | null): Promise<Variant> => {
       const small = scalePlan(plan, width / plan.outWidth);

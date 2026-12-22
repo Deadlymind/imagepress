@@ -214,13 +214,14 @@
     padding-inline: var(--side) 6px;
   }
   .slit-name {
-    padding-inline-end: 10px;
     font-size: 15px;
   }
   .views {
     display: none;
   }
+  /* The name in front of it may run the other way, so the gap belongs to the list. */
   .views-few {
     display: block;
+    margin-inline-start: 10px;
   }
 }

@@ -9,8 +9,12 @@ function openRemoteBench(file: Blob): Promise<Bench> {
   const worker = new Worker(new URL("./bench-worker.ts", import.meta.url));
   const waiting = new Map<number, { done: (answer: BenchAnswer) => void; fail: (error: Error) => void }>();
   let last = 0;
-  const failAll = (error: Error) => {
-    for (const one of waiting.values()) one.fail(error);
+  /** Why nothing is pressed any more. A dead worker would leave every question without an answer. */
+  let over: Error | null = null;
+  const end = (error: Error) => {
+    over ??= error;
+    worker.terminate();
+    for (const one of waiting.values()) one.fail(over);
     waiting.clear();
   };
   worker.onmessage = ({ data }: MessageEvent<BenchAnswer>) => {
@@ -21,10 +25,14 @@ function openRemoteBench(file: Blob): Promise<Bench> {
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    failAll(new Error("The encoder ran out of memory or crashed on this image."));
+    end(new Error("The encoder ran out of memory or crashed on this image."));
   };
   const ask = (question: { ask: "open"; file: Blob } | { ask: "press"; options: PressOptions }) =>
     new Promise<BenchAnswer>((done, fail) => {
+      if (over) {
+        fail(over);
+        return;
+      }
       last += 1;
       waiting.set(last, { done, fail });
       worker.postMessage({ ...question, id: last } satisfies BenchQuestion);
@@ -41,14 +49,11 @@ function openRemoteBench(file: Blob): Promise<Bench> {
           if (pressed.answer !== "pressed") throw new Error("This image could not be processed.");
           return pressed.result;
         },
-        close: () => {
-          worker.terminate();
-          failAll(new Error("Closed"));
-        },
+        close: () => end(new Error("Closed")),
       };
     },
     (error) => {
-      worker.terminate();
+      end(error);
       throw error;
     },
   );

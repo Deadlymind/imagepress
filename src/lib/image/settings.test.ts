@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chooseWidths } from "./widths";
 import { pictureMarkup } from "./markup";
-import { applyRecipe, BUILT_IN, mergeRecipes, readRecipes, recipeOf, writeRecipes } from "./recipes";
+import { applyRecipe, BUILT_IN, mergeRecipes, MOST_RECIPES, readRecipes, recipeOf, writeRecipes } from "./recipes";
 import { cleanWidths, DEFAULT_SETTINGS, encodeKey, encodeSettingsOf, sanitizeSettings } from "./settings";
 import { addToTally, EMPTY_TALLY, readTally } from "./tally";
 
@@ -22,6 +22,11 @@ describe("settings", () => {
     expect(sanitizeSettings(old)).toMatchObject({ format: "webp", mode: "quality", quality: 64, targetKB: 100, pattern: "small-{name}", recipe: "web", live: false });
     expect(sanitizeSettings({ naming: { mode: "suffix", text: "-min" } }).pattern).toBe("{name}-min");
     expect(sanitizeSettings({ naming: { mode: "none", text: "x" } }).pattern).toBe("{name}");
+  });
+
+  it("keeps an empty pattern empty", () => {
+    expect(sanitizeSettings({ pattern: "" }).pattern).toBe("");
+    expect(sanitizeSettings({}).pattern).toBe(DEFAULT_SETTINGS.pattern);
   });
 
   it("only counts what changes the file", () => {
@@ -77,6 +82,14 @@ describe("recipes", () => {
     const { recipes, added } = mergeRecipes([mine], [other], id);
     expect(added).toBe(1);
     expect(recipes.map((recipe) => recipe.name)).toEqual(["Shop photos", "Shop photos 2"]);
+  });
+
+  it("says how many recipes found no room", () => {
+    const some = (count: number, quality: number) => Array.from({ length: count }, (_, i) => recipeOf(`${quality}-${i}`, `${quality} ${i}`, { ...DEFAULT_SETTINGS, mode: "quality", quality }));
+    const own = some(MOST_RECIPES - 1, 50);
+    const { recipes, added, left } = mergeRecipes(own, [own[0], ...some(3, 60)], () => "new");
+    expect(recipes).toHaveLength(MOST_RECIPES);
+    expect({ added, left }).toEqual({ added: 1, left: 2 });
   });
 });
 

@@ -1,5 +1,6 @@
 /** Turns a canvas into a file. */
-import { type AnyCanvas, canvasToBlob, contextOf } from "./canvas";
+import { type AnyCanvas, canvasToBlob, contextOf, createCanvas } from "./canvas";
+import { join, pngChunks } from "./containers";
 import { OUTPUT_MIME } from "./formats";
 import { splitStats } from "./quantize-fix";
 import type { OutputFormat } from "./types";
@@ -26,8 +27,32 @@ export function canReduceColours(width: number, height: number): boolean {
 const complete = new WeakSet<Blob>();
 export const keptEveryColour = (blob: Blob) => complete.has(blob);
 
+/** The chunks of a PNG that say which colours its numbers stand for. */
+const COLOUR_CHUNKS = new Set(["cICP", "iCCP", "cHRM", "gAMA", "sRGB"]);
+let wideName: Promise<Uint8Array<ArrayBuffer>> | undefined;
+
+/** How this browser names wide colours in a PNG, taken from one that it writes itself. */
+async function readWideName(): Promise<Uint8Array<ArrayBuffer>> {
+  const dot = createCanvas(1, 1);
+  contextOf(dot, { wide: true });
+  const bytes = new Uint8Array(await (await canvasToBlob(dot, "image/png")).arrayBuffer());
+  return join(pngChunks(bytes).flatMap(({ type, start, end }) => (COLOUR_CHUNKS.has(type) ? [bytes.subarray(start, end)] : [])));
+}
+
+/** Where the header of a PNG ends: 8 bytes of signature and the IHDR chunk. */
+const PNG_HEADER = 33;
+
 async function encodePalette(canvas: AnyCanvas, colors: number): Promise<Blob> {
-  const pixels = contextOf(canvas).getImageData(0, 0, canvas.width, canvas.height);
+  const { width, height } = canvas;
+  const context = contextOf(canvas);
+  let pixels = context.getImageData(0, 0, width, height);
+  let name: Uint8Array<ArrayBuffer> | null = null;
+  if (pixels.colorSpace === "display-p3") {
+    wideName ??= readWideName();
+    name = await wideName;
+    // Without their name, wide colours would be shown as paler ones.
+    if (!name.length) pixels = context.getImageData(0, 0, width, height, { colorSpace: "srgb" });
+  }
   const { default: UPNG } = await import("upng-js");
   // UPNG 2.1.0 blended colours whose channels add up to the same number (pure red and pure blue became
   // purple, shaded red/green/blue stripes grey). The step at fault is replaced by a corrected copy.
@@ -46,8 +71,8 @@ async function encodePalette(canvas: AnyCanvas, colors: number): Promise<Blob> {
     }
   }
   const exact = seen.size < colors;
-  const encoded = UPNG.encode([pixels.data.buffer], canvas.width, canvas.height, exact ? 0 : colors);
-  const blob = new Blob([encoded], { type: "image/png" });
+  const encoded = new Uint8Array(UPNG.encode([pixels.data.buffer], width, height, exact ? 0 : colors));
+  const blob = new Blob(name ? [encoded.subarray(0, PNG_HEADER), name, encoded.subarray(PNG_HEADER)] : [encoded], { type: "image/png" });
   if (exact) complete.add(blob);
   return blob;
 }
@@ -57,6 +82,7 @@ export async function encode(canvas: AnyCanvas, format: OutputFormat, quality: n
   if (format === "png") return colors ? encodePalette(canvas, colors) : canvasToBlob(canvas, "image/png");
   const mime = OUTPUT_MIME[format];
   const blob = await canvasToBlob(canvas, mime, quality / 100);
-  if (blob.type !== mime) throw new Error(`This browser cannot write ${format.toUpperCase()} files.`);
+  // Browsers answer with a PNG when they cannot write a format.
+  if (blob.type !== mime) throw new Error("The browser could not encode this image.");
   return blob;
 }

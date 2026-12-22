@@ -8,6 +8,10 @@
  *   otherwise vanish in the average.
  * - The worst tenth of the windows counts as much as all windows together, because the eye goes to
  *   the spot that is wrong.
+ *
+ * Brightness alone does not notice when a red turns brown at the same brightness, which is what happens
+ * to a colourful picture with too few colours in its palette. So colours are watched as well: see
+ * `colourLikeness`. The lower of the two values counts.
  */
 const LUMINANCE = 6.5025; // (0.01 × 255)²
 const CONTRAST = 58.5225; // (0.03 × 255)²
@@ -97,6 +101,45 @@ export function similarity(a: Float32Array, b: Float32Array, width: number, heig
     left -= taken;
   }
   return Math.min(1, Math.max(0, (sum / count + worst / wanted) / 2));
+}
+
+/** The side of the squares in which colours are averaged. */
+const SQUARE = 8;
+/** Every JPEG and WebP moves the colours of small details by up to this much. Nobody sees it. */
+const COLOUR_SLACK = 4;
+/** What each step beyond that costs, so that the normal look allows a shift of 6 of 255. */
+const COLOUR_WEIGHT = 0.006;
+
+/** The average colour of every small square, without its brightness: two numbers for each. */
+export function toColours(rgba: Uint8ClampedArray, width: number, height: number): Float32Array {
+  const cols = Math.ceil(width / SQUARE);
+  const rows = Math.ceil(height / SQUARE);
+  const colours = new Float32Array(cols * rows * 2);
+  for (let y = 0, p = 0; y < height; y += 1) {
+    const row = Math.floor(y / SQUARE) * cols;
+    for (let x = 0; x < width; x += 1, p += 4) {
+      const k = (row + (x >> 3)) * 2;
+      colours[k] += 0.5 * rgba[p + 2] - 0.1687 * rgba[p] - 0.3313 * rgba[p + 1];
+      colours[k + 1] += 0.5 * rgba[p] - 0.4187 * rgba[p + 1] - 0.0813 * rgba[p + 2];
+    }
+  }
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const pixels = Math.min(SQUARE, width - col * SQUARE) * Math.min(SQUARE, height - row * SQUARE);
+      const k = (row * cols + col) * 2;
+      colours[k] /= pixels;
+      colours[k + 1] /= pixels;
+    }
+  }
+  return colours;
+}
+
+/** How well the colours stayed where they were, from 0 to 1. The worst tenth of the squares decides. */
+export function colourLikeness(a: Float32Array, b: Float32Array): number {
+  const shifts = Float32Array.from({ length: a.length / 2 }, (_, i) => Math.hypot(a[i * 2] - b[i * 2], a[i * 2 + 1] - b[i * 2 + 1])).sort();
+  const worst = shifts.subarray(shifts.length - Math.max(1, Math.round(shifts.length * WORST_SHARE)));
+  const shift = worst.reduce((sum, one) => sum + one, 0) / worst.length;
+  return 1 - Math.min(1, Math.max(0, shift - COLOUR_SLACK) * COLOUR_WEIGHT);
 }
 
 /** The size at which two pictures are compared: half size, as seen on a screen, within reason. */

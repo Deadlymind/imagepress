@@ -108,6 +108,45 @@ describe("the dock", () => {
     expect(store.row(list[1].id)).toMatchObject({ status: "done", stale: true });
   });
 
+  it("catches up with the settings after everything was stopped", async () => {
+    const { store, jobs, finish, hear } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }, { id: store.take(file("b.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    for (const job of [...jobs]) finish(job);
+    store.want(list, at(40));
+    await settle();
+    finish(jobs[2]);
+    hear({ type: "cancelled", id: list[1].id });
+    expect(store.row(list[1].id)).toMatchObject({ status: "stopped", stale: true });
+    store.catchUp(list, at(40));
+    await settle();
+    expect(jobs).toHaveLength(5);
+    expect(jobs[4]).toMatchObject({ id: list[1].id, settings: { quality: 40 } });
+    // What is up to date, or on the press already, is left alone.
+    store.catchUp(list, at(40));
+    await settle();
+    expect(jobs).toHaveLength(5);
+  });
+
+  it("has every file and result when it opens again", async () => {
+    const { store, jobs, finish } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }, { id: store.take(file("b.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    const first = finish(jobs[0]);
+    store.close();
+    store.trim([list[0]]);
+    expect(store.source(list[1].id)).toBeUndefined();
+    store.want([list[0]], at(80));
+    await settle();
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: false, result: { output: first } });
+    expect(jobs).toHaveLength(2);
+    store.want([list[0]], at(30));
+    await settle();
+    expect(jobs).toHaveLength(3);
+  });
+
   it("does not start an image that left before the encoder was ready", async () => {
     const { store, jobs, cancelled } = dock();
     const list = [{ id: store.take(file("a.jpg")) }];

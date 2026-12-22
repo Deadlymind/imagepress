@@ -78,8 +78,9 @@ describe("the scale", () => {
       { size: 200, row: row({ status: "working" }) },
       { size: 400, row: row({ status: "failed" }) },
       { size: 800, row: row({ status: "stopped", result: result(50), stale: true }) },
+      { size: 1600, row: row({ status: "failed", result: result(60), stale: true }) },
     ];
-    expect(totalsOf(rows)).toEqual({ images: 4, done: 1, working: 1, failed: 1, stopped: 1, stale: 1, before: 1100, after: 280 });
-    expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true]);
+    expect(totalsOf(rows)).toEqual({ images: 5, done: 1, working: 1, failed: 2, stopped: 1, stale: 1, before: 2700, after: 340 });
+    expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true, true]);
   });
 });

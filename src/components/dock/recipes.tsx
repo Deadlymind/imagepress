@@ -56,9 +56,12 @@ export function Recipes({ dock }: { dock: Dock }) {
     try {
       const found = readRecipes(JSON.parse(await file.text()));
       if (!found.length) throw new Error("No recipes");
-      const { recipes, added } = mergeRecipes(own, found, newId);
+      const { recipes, added, left } = mergeRecipes(own, found, newId);
       shelf.set(recipes);
-      toast.success(added ? plural(added, "{count} recipe added", "{count} recipes added") : t("You have these recipes already."));
+      const full = left ? t("There is room for {count} recipes. Delete one first.", { count: MOST_RECIPES }) : undefined;
+      if (added) toast.success(plural(added, "{count} recipe added", "{count} recipes added"), { description: full });
+      else if (full) toast.error(full);
+      else toast.info("You have these recipes already.");
     } catch {
       toast.error("This file holds no recipes.", { description: "Choose a file that was exported here." });
     }

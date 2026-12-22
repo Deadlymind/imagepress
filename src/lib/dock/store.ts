@@ -210,6 +210,12 @@ export class DockStore {
     if (changed) this.tell();
   }
 
+  /** Presses everything that shows an older result with the settings of now, also what was stopped or failed. */
+  catchUp(list: readonly DockItem[], settings: EncodeSettings): void {
+    this.want(list, settings);
+    for (const { id } of list) if (this.row(id).stale) this.retry(id);
+  }
+
   private start(id: string, entry: Entry, settings: EncodeSettings, key: string): void {
     entry.key = key;
     const known = entry.results.find((result) => result.key === key);
@@ -267,12 +273,24 @@ export class DockStore {
     return this.support;
   }
 
+  /** Forgets every image that is not on this list. */
+  trim(list: readonly DockItem[]): void {
+    const stay = new Set(list.map(({ id }) => id));
+    for (const id of [...this.entries.keys()]) {
+      if (stay.has(id)) continue;
+      const entry = this.entries.get(id) as Entry;
+      this.forget(entry, [...entry.urls.keys()]);
+      this.entries.delete(id);
+    }
+    this.removed.length = 0;
+  }
+
+  /** Stops all work. Files and results stay, for a dock that opens again. */
   close(): void {
     void this.pool?.then((pool) => pool.dispose());
     this.pool = null;
     for (const entry of this.entries.values()) {
       this.forget(entry, [...entry.urls.keys()]);
-      // An editor that opens again (React does so while developing) starts from the files.
       entry.key = "";
       entry.row = entry.results.length ? entry.row : FRESH;
     }

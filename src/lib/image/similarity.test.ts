@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextQuality, seekQuality } from "./seek";
-import { comparisonSize, scoreOf, similarity, toLuma } from "./similarity";
+import { colourLikeness, comparisonSize, scoreOf, similarity, toColours, toLuma } from "./similarity";
 
 const W = 160;
 const H = 120;
@@ -47,6 +47,32 @@ describe("similarity", () => {
 
   it("reads brightness from RGBA", () => {
     expect([...toLuma(Uint8ClampedArray.of(255, 255, 255, 255, 0, 0, 0, 0))].map(Math.round)).toEqual([255, 0]);
+  });
+
+  it("notices when colours change and brightness does not", () => {
+    /** All hues at one brightness, in so many steps. */
+    const hues = (steps: number, shift = 0) =>
+      Uint8ClampedArray.from({ length: W * H * 4 }, (_, i) => {
+        const angle = (Math.floor((((i >> 2) % W) / W) * steps) / steps) * Math.PI * 2;
+        const [cb, cr] = [60 * Math.cos(angle) + shift, 60 * Math.sin(angle)];
+        return [128 + 1.402 * cr, 128 - 0.344 * cb - 0.714 * cr, 128 + 1.772 * cb, 255][i % 4];
+      });
+    const colours = (rgba: Uint8ClampedArray) => toColours(rgba, W, H);
+    const fine = hues(W);
+    const coarse = hues(12);
+    expect(similarity(toLuma(fine), toLuma(coarse), W, H)).toBeGreaterThan(0.98);
+    expect(colourLikeness(colours(fine), colours(coarse))).toBeLessThan(0.95);
+    expect(colourLikeness(colours(fine), colours(fine))).toBe(1);
+    // As much as every encoder moves them.
+    expect(colourLikeness(colours(fine), colours(hues(W, 3)))).toBe(1);
+  });
+
+  it("averages colours in squares, also in the narrow ones at the edge", () => {
+    const red = Uint8ClampedArray.from({ length: 9 * 2 * 4 }, (_, i) => [255, 0, 0, 255][i % 4]);
+    const [cb, cr, edgeCb, edgeCr] = toColours(red, 9, 2);
+    expect(cr).toBeCloseTo(127.5, 1);
+    expect(edgeCr).toBeCloseTo(cr, 3);
+    expect(edgeCb).toBeCloseTo(cb, 3);
   });
 
   it("compares at half size within reason", () => {

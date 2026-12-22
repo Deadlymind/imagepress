@@ -25,7 +25,7 @@ const taking = (support: EncoderSupport | null): OutputFormat[] =>
 type Lane = { state: "waiting" | "failed" } | { state: "working"; progress: number } | { state: "done"; output: ProcessOutput };
 type Lanes = Partial<Record<OutputFormat, Lane>>;
 
-/** One picture written in every format this browser knows, each pressed until it looks the same. */
+/** One picture written in every format this browser knows, each pressed as far as it still looks the same. */
 export function Contest() {
   const locale = useLocale();
   const section = useRef<HTMLElement>(null);
@@ -83,7 +83,7 @@ export function Contest() {
         </h2>
         <div className="contest-grid">
           <div className="contest-side">
-            <p className="lead">Your browser has just written each one in every format it knows, 1200 pixels wide, pressed until it still looks the same. The bars are to scale.</p>
+            <p className="lead">Your browser has just written each one in every format it knows, 1200 pixels wide and pressed as far as it still looks the same. The bars are to scale.</p>
             <fieldset className="contest-pictures">
               <legend className="plain">Picture</legend>
               {PICTURES.map(({ id, label, small }) => (

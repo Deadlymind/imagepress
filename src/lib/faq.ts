@@ -11,7 +11,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "How does “Keep the look” find the smallest file?",
-        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM) on brightness, at about the size you see on a screen, and the worst spots of the picture count extra. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
+        a: "It presses each image several times and compares every result with the original. The comparison is structural similarity (SSIM), at about the size you see on a screen. The worst spots of the picture count extra, and colours are checked as well. The lowest quality that still reaches the wanted similarity wins. You choose how strict it is, and the score stands next to every image.",
       },
       {
         q: "What does the similarity score mean?",
@@ -50,6 +50,10 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         q: "What happens to transparent images saved as JPEG?",
         a: "JPEG cannot store transparency, so see-through areas are filled with the background colour you choose (white by default). PNG, WebP and AVIF output keeps transparency.",
+      },
+      {
+        q: "Do the strong colours of a phone photo survive?",
+        a: "Yes, in browsers that can draw them. Newer phones take photos with colours beyond the usual range (Display P3). ImagePress presses such a photo with its wide colours and writes the matching colour profile into the new file. Other browsers bring the colours into the usual range.",
       },
       {
         q: "What do the fit modes mean when I set an exact size?",

@@ -2,6 +2,9 @@
  * Keeps the files of the batch on this device. Each file is written once, however often the batch
  * changes. The list of written files always goes first, so a tab that is closed halfway leaves
  * nothing behind that the next visit does not know about.
+ *
+ * All tabs share this shelf, and the one that changed something last fills it. So the list is read
+ * again each time, and only one tab works on it at once.
  */
 import { readKey, removeKey, writeKey } from "@/kit";
 
@@ -11,18 +14,17 @@ const keyOf = (id: string) => `batch-file-${id}`;
 /** More than this is not kept: writing it would take long, and browsers clear big stores first. */
 export const MOST_KEPT = 250_000_000;
 
-let known: Set<string> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-
-async function index(): Promise<Set<string>> {
-  known ??= new Set((await readKey<string[]>(INDEX)) ?? []);
-  return known;
+/** Browsers without locks are old ones; there each tab only waits for itself. */
+async function alone(work: () => Promise<void>): Promise<void> {
+  if ("locks" in navigator) await navigator.locks.request("imagepress-batch", work);
+  else await work();
 }
 
 /** Makes the shelf hold exactly these files. Calls wait for each other. */
 export function keepFiles(files: ReadonlyMap<string, File>): Promise<void> {
   const work = async () => {
-    const have = await index();
+    const have = new Set(await readKey<string[]>(INDEX));
     const gone = [...have].filter((id) => !files.has(id));
     const fresh = [...files.keys()].filter((id) => !have.has(id));
     if (!gone.length && !fresh.length) return;
@@ -30,16 +32,19 @@ export function keepFiles(files: ReadonlyMap<string, File>): Promise<void> {
     for (const id of gone) have.delete(id);
     for (const id of fresh) have.add(id);
     await writeKey(INDEX, [...have]);
-    for (const id of fresh) {
-      try {
+    const missing = new Set(fresh);
+    try {
+      for (const id of fresh) {
         await writeKey(keyOf(id), files.get(id));
-      } catch (error) {
-        have.delete(id);
-        throw error;
+        missing.delete(id);
       }
+    } catch (error) {
+      // What found no room must not count as written.
+      await writeKey(INDEX, [...have].filter((id) => !missing.has(id)));
+      throw error;
     }
   };
-  const next = queue.then(work, work);
+  const next = queue.then(() => alone(work));
   queue = next.catch(() => undefined);
   return next;
 }

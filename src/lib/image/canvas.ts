@@ -19,8 +19,15 @@ export function createCanvas(width: number, height: number): AnyCanvas {
   return canvas;
 }
 
-export function contextOf(canvas: AnyCanvas, reading = false): Context {
-  const context = canvas.getContext("2d", reading ? { willReadFrequently: true } : undefined) as Context | null;
+/**
+ * The pen of a canvas. With `wide` it knows the colours of Display P3, which photos of newer phones
+ * use. Browsers without such canvases ignore the wish and draw in sRGB, as all did before.
+ */
+export function contextOf(canvas: AnyCanvas, { reading = false, wide = false } = {}): Context {
+  const wishes: CanvasRenderingContext2DSettings = {};
+  if (reading) wishes.willReadFrequently = true;
+  if (wide) wishes.colorSpace = "display-p3";
+  const context = canvas.getContext("2d", wishes) as Context | null;
   if (!context) throw new Error("The browser could not create a drawing surface for this image.");
   return context;
 }
@@ -51,12 +58,12 @@ const smooth = (context: Context) => {
  * Draws the source onto a new canvas according to the plan, halving in steps for clean downscaling.
  * `rx` and `ry` say how many pixels of the source stand for one pixel of the plan.
  */
-export function render(source: CanvasImageSource, plan: RenderPlan, rx: number, ry: number, background: string | null): AnyCanvas {
+export function render(source: CanvasImageSource, plan: RenderPlan, rx: number, ry: number, background: string | null, wide = false): AnyCanvas {
   if (plan.outWidth > MAX_SIDE || plan.outHeight > MAX_SIDE || plan.outWidth * plan.outHeight > MAX_AREA) {
     throw new Error(`Output of ${plan.outWidth} × ${plan.outHeight} px is larger than the browser can draw.`);
   }
   const canvas = createCanvas(plan.outWidth, plan.outHeight);
-  const context = contextOf(canvas);
+  const context = contextOf(canvas, { wide });
   if (background) {
     context.fillStyle = background;
     context.fillRect(0, 0, plan.outWidth, plan.outHeight);
@@ -73,7 +80,7 @@ export function render(source: CanvasImageSource, plan: RenderPlan, rx: number, 
     const w = Math.max(1, Math.round(width / 2));
     const h = Math.max(1, Math.round(height / 2));
     const next = createCanvas(w, h);
-    const half = contextOf(next);
+    const half = contextOf(next, { wide });
     smooth(half);
     half.drawImage(current, x, y, width, height, 0, 0, w, h);
     if (step) releaseCanvas(step);

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 export interface Stored<T> {
   get: () => T;
   set: (value: T) => void;
+  /** Forgets the value, on the device too. */
+  clear: () => void;
   subscribe: (listener: () => void) => () => void;
   empty: () => T;
 }
@@ -53,5 +55,14 @@ export function stored<T>(key: string, read: (raw: unknown) => T, empty: T): Sto
     }
     tell();
   };
-  return { get, set, subscribe, empty: () => empty };
+  const clear = () => {
+    current = empty;
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // A blocked storage holds nothing.
+    }
+    tell();
+  };
+  return { get, set, clear, subscribe, empty: () => empty };
 }

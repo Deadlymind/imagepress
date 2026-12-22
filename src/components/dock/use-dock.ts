@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { type How, toast, useDraft, useHistory } from "@/kit";
 import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
+import { leaveDock, leftDock } from "@/lib/dock/memory";
 import { BATCH, BATCH_VERSION, type KeptBatch } from "@/lib/dock/saved";
 import { keepFiles, MOST_KEPT, readFile } from "@/lib/dock/shelf";
 import { sortFiles } from "@/lib/dock/sort-files";
@@ -34,7 +35,7 @@ function sayLeftOut(files: readonly File[], text: string): void {
 }
 
 export function useDock() {
-  const [store] = useState(() => new DockStore());
+  const [store] = useState(() => leftDock()?.store ?? new DockStore());
   const { value, set, undo, redo, canUndo, canRedo, reset } = useHistory<DockDocument>(() => ({ settings: loadSettings(), list: [] }));
   const { settings, list } = value;
   const [selected, select] = useState<string | null>(null);
@@ -43,8 +44,10 @@ export function useDock() {
 
   // For handlers that run later than the render they were made in.
   const now = useRef(value);
+  const looks = useRef({ selected, counted });
   useEffect(() => {
     now.current = value;
+    looks.current = { selected, counted };
   });
   /** Files that arrive while the last batch is still being read. */
   const inbox = useRef<File[]>([]);
@@ -54,7 +57,17 @@ export function useDock() {
   /** The batch of the last visit, as long as nothing has been done with it. */
   const untouched = useRef<readonly DockItem[] | null>(null);
 
-  useEffect(() => () => store.close(), [store]);
+  useEffect(
+    () => () => {
+      store.close();
+      // Someone who only looks something up on another page finds everything as it was.
+      if (!ready.current) return;
+      const { list: held } = now.current;
+      store.trim(held);
+      leaveDock({ store, list: held, ...looks.current });
+    },
+    [store],
+  );
   useEffect(() => {
     // Not while rendering: a link from the home page changes the address only once this page is in place.
     arrival.current ??= readArrival(window.location.search);
@@ -199,7 +212,7 @@ export function useDock() {
     const timer = setTimeout(() => store.want(order, settings, !settings.live), SETTLE);
     return () => clearTimeout(timer);
   }, [store, list, settings, opening, first]);
-  const apply = useCallback(() => store.want(now.current.list, now.current.settings), [store]);
+  const apply = useCallback(() => store.catchUp(now.current.list, now.current.settings), [store]);
 
   // --- The next visit -----------------------------------------------------------------------
   const own = useMemo(() => {
@@ -262,11 +275,13 @@ export function useDock() {
 
     const open = async () => {
       const wish = arrival.current ?? NO_WISH;
-      const last = await bringBack().catch(() => []);
+      const left = leftDock();
+      const last = left?.list ?? (await bringBack().catch(() => []));
       const files = [...takePendingFiles(), ...inbox.current.splice(0)];
       let fresh: DockItem[] = [];
       if (files.length) fresh = takeFiles(files, []);
-      else if (wish.samples || (!last.length && !wish.expecting)) {
+      // Whoever took everything off the dock and comes back from another page finds it empty.
+      else if (wish.samples || (!last.length && !left && !wish.expecting)) {
         const wanted = wish.quality === null ? undefined : { quality: wish.quality };
         fresh = await takeSamples(wish.samples ?? SAMPLES, wanted).catch(() => []);
         // Asked for and not there is worth a word; a first visit without a connection just starts empty.
@@ -276,8 +291,8 @@ export function useDock() {
       const start = fresh.length ? fresh : last;
       const held = now.current.settings;
       reset({ settings: wish.best ? { ...held, format: "best", recipe: null } : held, list: start });
-      setCounted(new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
-      select(start[0]?.id ?? null);
+      setCounted(left?.counted ?? new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
+      select((start === last ? left?.selected : null) ?? start[0]?.id ?? null);
       untouched.current = start === last ? last : null;
       ready.current = true;
       setOpening(false);

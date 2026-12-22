@@ -148,9 +148,10 @@
     position: static;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 24px;
+    align-items: center;
+    gap: 4px 24px;
   }
   .faq-index .btn {
-    margin-block-start: 10px;
+    margin-block-start: 0;
   }
 }

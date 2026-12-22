@@ -22,7 +22,8 @@ export function totalsOf(rows: readonly { row: Row; size: number }[]): Totals {
     else if (row.status === "failed") totals.failed += 1;
     else if (row.status === "stopped") totals.stopped += 1;
     else totals.done += 1;
-    if (row.stale && !working) totals.stale += 1;
+    // A failure stands in its row, with a button of its own to try again.
+    if (row.stale && !working && row.status !== "failed") totals.stale += 1;
     // What could not be pressed is not part of the sum, as it is not part of the download.
     if (!row.result && !working) continue;
     totals.before += size;

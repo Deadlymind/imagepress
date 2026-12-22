@@ -1,15 +1,20 @@
 /** Looks at finished files and says how alike they are to the picture they were made from. */
 import { type AnyCanvas, contextOf, createCanvas, releaseCanvas } from "./canvas";
-import { comparisonSize, similarity, toLuma } from "./similarity";
+import { colourLikeness, comparisonSize, similarity, toColours, toLuma } from "./similarity";
 
 /** Transparent places are compared on a middle grey, where light and dark edges both show. */
 const GROUND = "#808080";
+
+interface Look {
+  luma: Float32Array;
+  colours: Float32Array;
+}
 
 export class Judge {
   private readonly width: number;
   private readonly height: number;
   private readonly surface: AnyCanvas;
-  private readonly reference: Float32Array;
+  private readonly reference: Look;
 
   constructor(picture: AnyCanvas) {
     const { width, height } = comparisonSize(picture.width, picture.height);
@@ -19,14 +24,15 @@ export class Judge {
     this.reference = this.look(picture);
   }
 
-  private look(picture: CanvasImageSource): Float32Array {
-    const context = contextOf(this.surface, true);
+  private look(picture: CanvasImageSource): Look {
+    const context = contextOf(this.surface, { reading: true });
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.fillStyle = GROUND;
     context.fillRect(0, 0, this.width, this.height);
     context.drawImage(picture, 0, 0, this.width, this.height);
-    return toLuma(context.getImageData(0, 0, this.width, this.height).data);
+    const { data } = context.getImageData(0, 0, this.width, this.height);
+    return { luma: toLuma(data), colours: toColours(data, this.width, this.height) };
   }
 
   /** From 0 to 1, or null when this browser cannot open its own file again. */
@@ -38,7 +44,8 @@ export class Judge {
       return null;
     }
     try {
-      return similarity(this.reference, this.look(picture), this.width, this.height);
+      const { luma, colours } = this.look(picture);
+      return Math.min(similarity(this.reference.luma, luma, this.width, this.height), colourLikeness(this.reference.colours, colours));
     } finally {
       if (file instanceof Blob) picture.close();
     }

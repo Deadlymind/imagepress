@@ -69,16 +69,20 @@ export function writeRecipes(recipes: readonly Recipe[]): string {
 
 const same = (a: Recipe, b: Recipe) => a.name === b.name && encodeKey(a.settings) === encodeKey(b.settings) && a.settings.pattern === b.settings.pattern;
 
-/** Adds imported recipes to the own ones. Twins are left out; a taken name gets a number. */
-export function mergeRecipes(own: readonly Recipe[], more: readonly Recipe[], makeId: () => string): { recipes: Recipe[]; added: number } {
+/** Adds imported recipes to the own ones. Twins are left out; a taken name gets a number. `left` counts those without room. */
+export function mergeRecipes(own: readonly Recipe[], more: readonly Recipe[], makeId: () => string): { recipes: Recipe[]; added: number; left: number } {
   const recipes = [...own];
+  let left = 0;
   for (const recipe of more) {
-    if (recipes.length >= MOST_RECIPES) break;
     if (recipes.some((one) => same(one, recipe))) continue;
+    if (recipes.length >= MOST_RECIPES) {
+      left += 1;
+      continue;
+    }
     let { name } = recipe;
     for (let n = 2; recipes.some((one) => one.name === name); n += 1) name = `${recipe.name.slice(0, NAME_LENGTH - 4)} ${n}`;
     recipes.push({ ...recipe, id: makeId(), name });
   }
-  return { recipes, added: recipes.length - own.length };
+  return { recipes, added: recipes.length - own.length, left };
 }
 

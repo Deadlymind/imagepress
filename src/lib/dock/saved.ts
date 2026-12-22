@@ -1,10 +1,10 @@
 /** What the app keeps on this device, and how to clear it. The privacy page shows and uses this. */
 import { readKey, removeKey } from "@/kit";
-import { RECIPES_KEY } from "../image/recipes";
-import { STORAGE_KEY } from "../image/settings";
-import { TALLY_KEY } from "../image/tally";
+import { forgetSettings } from "../image/settings";
 import type { OwnSettings } from "../image/types";
+import { leaveDock } from "./memory";
 import { keepFiles } from "./shelf";
+import { recipes, tally } from "./stores";
 
 /** The draft of the dock: the files themselves are kept beside it (see shelf.ts). */
 export const BATCH = "batch";
@@ -32,10 +32,13 @@ export async function keptImages(): Promise<number> {
 }
 
 export async function clearWork(): Promise<void> {
+  leaveDock(null);
   await removeKey(BATCH);
   await keepFiles(new Map());
 }
 
 export function clearChoices(): void {
-  for (const key of [STORAGE_KEY, RECIPES_KEY, TALLY_KEY]) window.localStorage.removeItem(key);
+  forgetSettings();
+  recipes.clear();
+  tally.clear();
 }

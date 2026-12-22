@@ -19,10 +19,11 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: var(--rest) auto minmax(0, 1fr) auto;
-  height: calc(100svh - var(--beam));
-  min-height: 648px;
-  max-height: 1080px;
+  /* One screen high. Only words that need more room make it longer: the photo is never squeezed out. */
+  --least: 648px;
+  --photo: 190px;
+  grid-template-rows: var(--rest) auto minmax(var(--photo), 1fr) auto;
+  min-height: clamp(var(--least), 100svh - var(--beam), 1080px);
   overflow: clip;
 }
 
@@ -208,7 +209,8 @@
   }
   .press {
     --rest: 24px;
-    min-height: 720px;
+    --least: 720px;
+    --photo: 150px;
   }
   .press-title {
     font-size: calc(clamp(33px, 9.6vw, 46px) * var(--fit));

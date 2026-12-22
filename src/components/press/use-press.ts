@@ -44,6 +44,8 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
   const busy = useRef(false);
   /** Goes up with everything the visitor does; a search from before then gives up. */
   const turn = useRef(0);
+  /** Whether the press has been moved, by the visitor or by itself. */
+  const touched = useRef(false);
 
   const open = useCallback((): Promise<Bench> => {
     if (!bench.current) {
@@ -63,16 +65,28 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
 
   const encode = useCallback(
     async (quality: number) => {
-      const result = await (await open()).press({ format: "jpeg", quality, score: true, picture: true });
-      if (result.picture) canvas.current?.getContext("bitmaprenderer")?.transferFromImageBitmap(result.picture);
-      setWeighed({ quality, bytes: result.blob.size, score: result.score });
-      return result;
+      const opened = open();
+      try {
+        const result = await (await opened).press({ format: "jpeg", quality, score: true, picture: true });
+        if (result.picture) canvas.current?.getContext("bitmaprenderer")?.transferFromImageBitmap(result.picture);
+        setWeighed({ quality, bytes: result.blob.size, score: result.score });
+        return result;
+      } catch (error) {
+        // After a crash the photo needs a new bench. The next touch opens one.
+        if (bench.current === opened) {
+          bench.current = null;
+          setStatus("failed");
+          void opened.then((one) => one.close()).catch(() => undefined);
+        }
+        throw error;
+      }
     },
     [open, canvas],
   );
 
   const press = useCallback(
     async (quality: number, at = depthOf(quality)) => {
+      touched.current = true;
       turn.current += 1;
       setSeeking(false);
       setDepth(at);
@@ -97,6 +111,7 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
 
   const seek = useCallback(
     async (first = USUAL_GUESS) => {
+      touched.current = true;
       turn.current += 1;
       const mine = turn.current;
       const gone = () => mine !== turn.current;
@@ -129,7 +144,7 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
     if (connection?.saveData) return;
     const start = () => {
-      if (turn.current === 0) void seek(OPENING_GUESS);
+      if (!touched.current) void seek(OPENING_GUESS);
     };
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
@@ -138,6 +153,10 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
 
   useEffect(
     () => () => {
+      // Whatever is still under way would open a new bench for nobody.
+      turn.current += 1;
+      wanted.current = null;
+      touched.current = false;
       void bench.current?.then((one) => one.close()).catch(() => undefined);
       bench.current = null;
     },

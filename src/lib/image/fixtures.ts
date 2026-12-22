@@ -116,6 +116,26 @@ export function avif(tiff: Uint8Array, xmp: string): Uint8Array {
   return join([build(front), box("mdat", picture, exifItem, xmpItem)]);
 }
 
+/** An AVIF in which nothing stands but what it says about its colours. */
+export const avifWithColours = (...content: Uint8Array[]) =>
+  join([box("ftyp", latin("avif"), u32(0), latin("avifmif1")), box("meta", u32(0), box("hdlr", new Uint8Array(24)), box("iprp", box("ipco", box("ispe", new Uint8Array(12)), box("colr", ...content))))]);
+/** The short form: numbers for the set of colours, its curve and its matrix. */
+export const nclx = (colours: number) => join([latin("nclx"), u16(colours), u16(13), u16(6), Uint8Array.of(0x80)]);
+
+/** A colour profile that only knows where its red lies. */
+export function profile(red: number): Uint8Array {
+  const bytes = new Uint8Array(164);
+  const view = new DataView(bytes.buffer);
+  bytes.set(latin("RGB "), 16);
+  view.setUint32(128, 1);
+  bytes.set(latin("rXYZ"), 132);
+  view.setUint32(136, 144);
+  view.setUint32(140, 20);
+  bytes.set(latin("XYZ "), 144);
+  view.setInt32(152, Math.round(red * 65536));
+  return bytes;
+}
+
 export const XMP = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description tiff:Make="Pinhole &amp; Sons" tiff:Model="Model Nine"
  exif:GPSLatitude="67,54.1284N" exif:GPSLongitude="14,0.2322E" exif:DateTimeOriginal="2026-03-07T17:42:10" xmp:CreatorTool="Darkroom 4.2" photoshop:City="Kabelsund">
  <dc:creator><rdf:Seq><rdf:li>Olive Aperture</rdf:li></rdf:Seq></dc:creator>

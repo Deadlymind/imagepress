@@ -1,5 +1,5 @@
 /**
- * Finds the EXIF and XMP blocks of an AVIF file.
+ * Finds the EXIF and XMP blocks of an AVIF file, and what it says about its colours.
  *
  * AVIF keeps everything in nested boxes. Metadata are "items" like the picture itself: one box (iinf)
  * says which item is what, another (iloc) says where its bytes are.
@@ -34,6 +34,15 @@ function boxes(bytes: Uint8Array, from: number, to: number): Box[] {
     p += size;
   }
   return found;
+}
+
+/** What an AVIF says about its colours: the content of its colour boxes, four letters in front. */
+export function heifColours(bytes: Uint8Array): Uint8Array[] {
+  const inside = (outer: Box | undefined, type: string, skip = 0) => (outer ? boxes(bytes, outer.start + skip, outer.end).filter((box) => box.type === type) : []);
+  const [meta] = boxes(bytes, 0, bytes.length).filter((box) => box.type === "meta");
+  const [properties] = inside(meta, "iprp", 4);
+  const [container] = inside(properties, "ipco");
+  return inside(container, "colr").map(({ start, end }) => bytes.subarray(start, end));
 }
 
 export function heifItems(bytes: Uint8Array): HeifItem[] {

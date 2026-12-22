@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { isWide } from "../src/lib/image/colours";
 import { webpChunks } from "../src/lib/image/containers";
 import { gif, webp } from "../src/lib/image/fixtures";
 import { png, type Sample, samples } from "./samples";
@@ -74,6 +75,98 @@ test("own images take the place of the samples, and come back after a reload", a
   await expect(rows(page)).toHaveCount(3);
   expect((await names(page))[0]).toBe("fjord-cabins.jpg");
   expect(problems).toEqual([]);
+});
+
+test("has everything as it was after a look at another page", async ({ page }) => {
+  const problems = await open(page);
+  // Kept in this tab only, so nothing of it comes from the device.
+  await page.getByRole("switch", { name: "Keep the batch for next time" }).uncheck();
+  await rows(page).nth(1).locator(".row-main").click();
+  const weight = await total(page);
+  let workers = 0;
+  page.on("worker", () => {
+    workers += 1;
+  });
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
+  await page.waitForURL("**/faq/");
+  await page.goBack();
+  await pressed(page, 2);
+  expect(await names(page)).toEqual(["harbour.png", "lamp.png"]);
+  await expect(page.locator(".slit-name")).toHaveText("lamp.png");
+  expect(await total(page)).toBe(weight);
+  // Nothing was pressed again for that.
+  await page.waitForTimeout(500);
+  expect(workers).toBe(0);
+  await page.getByRole("radio", { name: "JPEG" }).check();
+  await expect(rows(page).first()).toContainText("PNG to JPEG", { timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  expect(problems).toEqual([]);
+});
+
+test("forgets settings and recipes at once when asked to", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "JPEG" }).check();
+  await page.getByRole("button", { name: "Save as a recipe" }).click();
+  await page.getByRole("textbox", { name: "Name of the recipe" }).fill("Shop tiles");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Shop tiles" })).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await page.getByRole("button", { name: "Clear settings and recipes" }).click();
+  await page.goBack();
+  // The images are something else, with a button of their own.
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: "Original" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Shop tiles" })).toHaveCount(0);
+});
+
+/** The colour at one place of a file, in the numbers of Display P3. */
+const colourAt = (page: Page, file: Buffer, x: number, y: number) =>
+  page.evaluate(
+    async ({ data, x, y }) => {
+      const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+      const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d", { colorSpace: "display-p3" });
+      context?.drawImage(picture, 0, 0);
+      return [...(context?.getImageData(x, y, 1, 1).data ?? [])];
+    },
+    { data: file.toString("base64"), x, y },
+  );
+
+test("keeps the wide colours of a photo", async ({ page }) => {
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  // Half of it is a red that the usual range does not hold; the other half has many colours.
+  const photo = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(480, 320);
+      const context = canvas.getContext("2d", { colorSpace: "display-p3" });
+      if (!context) throw new Error("This browser has no wide canvas.");
+      context.fillStyle = "color(display-p3 1 0 0)";
+      context.fillRect(0, 0, 480, 320);
+      for (let i = 0; i < 4800; i += 1) {
+        context.fillStyle = `color(display-p3 ${0.4 + ((i * 37) % 101) / 202} ${((i * 53) % 97) / 240} ${((i * 29) % 89) / 200})`;
+        context.fillRect(240 + (i % 60) * 4, Math.floor(i / 60) * 4, 4, 4);
+      }
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 1 })).arrayBuffer());
+      return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+    }),
+    "base64",
+  );
+  expect(isWide(photo)).toBe(true);
+  await add(page, { name: "poppies.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("radio", { name: "Set the quality" }).check();
+  for (const [format, told] of [["JPEG", "Quality 80"], ["WebP", "JPEG to WebP"], ["PNG", "188 colours"]]) {
+    await page.getByRole("radio", { name: format, exact: true }).check();
+    await expect(rows(page).first()).toContainText(told, { timeout: 30_000 });
+    const { bytes } = await saved(page, () => rows(page).first().getByRole("button", { name: /^Download/ }).click());
+    expect(isWide(bytes), format).toBe(true);
+    const [red, green] = await colourAt(page, bytes, 60, 160);
+    // Brought into the usual range it would be 234 and 51.
+    expect(red, format).toBeGreaterThan(245);
+    expect(green, format).toBeLessThan(25);
+  }
 });
 
 test("says what it leaves out and what went wrong", async ({ page }) => {

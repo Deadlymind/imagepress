@@ -73,6 +73,15 @@ test.describe("the press on the home page", () => {
     await expect.poll(() => weightOf(page)).toBeLessThan(1_000_000);
   });
 
+  test("lets go of the photo when the page is left halfway", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".bed .text-btn")).toHaveAttribute("aria-busy", "true");
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
+    await page.waitForURL("**/faq/");
+    await page.waitForTimeout(1500);
+    expect(page.workers()).toHaveLength(0);
+  });
+
   test("can be dragged with a finger on a phone", async ({ browser }) => {
     const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true });
     const page = await context.newPage();

@@ -1,6 +1,6 @@
 import type { EncodeSettings, FitMode, FormatChoice, LookLevel, OwnSettings, ResizeMode, Settings, WidthSettings } from "./types";
 
-export const STORAGE_KEY = "imagepress:settings:v1";
+const STORAGE_KEY = "imagepress:settings:v1";
 
 /** The similarity an image has to reach at each level. Chosen by comparing real encodes: see similarity.ts. */
 export const LOOKS: Record<LookLevel, number> = { strict: 0.993, normal: 0.988, loose: 0.975 };
@@ -105,7 +105,8 @@ function readWidths(value: unknown): WidthSettings {
 
 /** Until December 2026 names were made of a suffix or a prefix. Both are patterns now. */
 function readPattern(s: Record<string, unknown>): string {
-  if (typeof s.pattern === "string" && s.pattern.trim()) return s.pattern.slice(0, LIMITS.pattern);
+  // An empty one is a choice too: the file keeps the name it came with.
+  if (typeof s.pattern === "string") return s.pattern.slice(0, LIMITS.pattern);
   const naming = record(s.naming);
   if (typeof naming.mode !== "string") return DEFAULT_SETTINGS.pattern;
   const text = typeof naming.text === "string" ? naming.text.slice(0, 40) : "";
@@ -151,6 +152,14 @@ export function loadSettings(): Settings {
     return raw ? sanitizeSettings(JSON.parse(raw)) : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
+  }
+}
+
+export function forgetSettings(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A blocked storage holds nothing.
   }
 }
 

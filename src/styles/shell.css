@@ -143,6 +143,11 @@
   }
 }
 
+/* While a sheet is open, the place of the scroll bar is as dark as the page behind the sheet. */
+html:has(.k-sheet[open]) {
+  background: color-mix(in srgb, rgb(8 10 16) 52%, var(--ground));
+}
+
 /* The foot: the lower frame. */
 .foot {
   flex: none;
