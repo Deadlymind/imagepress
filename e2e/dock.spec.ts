@@ -160,6 +160,9 @@ test("keeps the work of two tabs apart, and offers the other one", async ({ page
   await second.getByRole("button", { name: "Show the other one" }).click();
   await expect(rows(second)).toHaveCount(1);
   await pressed(second, 1);
+  // Changing over is a step like any other.
+  await second.getByRole("button", { name: "Undo" }).click();
+  await pressed(second, 3);
   expect(others).toEqual([]);
 });
 

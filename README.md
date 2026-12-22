@@ -8,7 +8,7 @@ A press for images. Drop in a batch and it comes out lighter, in the size and fo
 
 ## What it does
 
-- **Keep the look.** Finds the smallest file that still looks the same, for every image on its own, and says the similarity it reached. Three levels of strictness.
+- **Keep the look.** Finds the smallest file that still looks the same, for every image on its own, and says the similarity it reached. Large photos are compared close up as well. Three levels of strictness.
 - **Set the quality** for the whole batch, or for one image alone.
 - **Hit a size.** The best picture that fits under a number of kilobytes. It can shrink the dimensions when quality alone is not enough.
 - **Convert.** Opens JPEG, PNG, WebP, AVIF, GIF (first frame), BMP and SVG. Writes JPEG, PNG and WebP, and AVIF where the browser can.
@@ -22,7 +22,7 @@ A press for images. Drop in a batch and it comes out lighter, in the size and fo
 - **Sort the list** by name, by weight, or by how little was taken off.
 - **Name files by a pattern** such as `{name}-{width}` or `{number}-{date}`, with a live example.
 - **Recipes.** Four to start from. Save, rename, import and export your own.
-- **Undo and redo** for the list and for every setting. The batch is still there on your next visit.
+- **Undo and redo** for the list and for every setting. The batch is still there on your next visit, and two tabs with different batches keep both.
 - **A counter** of the weight taken off on this device, which you can set to zero.
 
 Files can be up to 100 MB each. The practical limit of a batch is the memory of your device.

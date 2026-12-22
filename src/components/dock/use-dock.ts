@@ -64,6 +64,8 @@ export function useDock() {
   const arrival = useRef<Arrival | null>(null);
   /** The batch of the last visit, as long as nothing has been done with it. */
   const untouched = useRef<readonly DockItem[] | null>(null);
+  /** The stored batch that was asked for last. */
+  const found = useRef<KeptBatch | null>(null);
 
   useEffect(
     () => () => {
@@ -149,6 +151,8 @@ export function useDock() {
   const changeOver = useCallback(
     async (kept: KeptBatch) => {
       const items = await bringBack(kept).catch(() => []);
+      // Asked for the other one again while the files were being read.
+      if (found.current !== kept) return;
       if (!items.length) {
         toast.error("The images of the other tab are no longer here.");
         return;
@@ -299,7 +303,6 @@ export function useDock() {
         : null,
     [keeping, list, store, counted],
   );
-  const found = useRef<KeptBatch | null>(null);
   const [full, setFull] = useState(false);
   const { ready: draftRead, savedAt, refused, forget } = useDraft<KeptBatch>(
     BATCH,
