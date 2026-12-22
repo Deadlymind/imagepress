@@ -21,6 +21,9 @@ export interface DockDocument {
   list: readonly DockItem[];
 }
 
+/** Messages with a button that brings images back. */
+const ASIDE = "aside";
+const TAKEN_OFF = "taken-off";
 const nobody: ReadonlySet<string> = new Set();
 const NO_WISH: Arrival = { samples: null, quality: null, best: false, expecting: false };
 /** A slider that is still moving should not start a run at every step. */
@@ -60,6 +63,8 @@ export function useDock() {
 
   useEffect(
     () => () => {
+      // Their buttons work on a list that is no longer there.
+      for (const id of [ASIDE, TAKEN_OFF]) toast.dismiss(id);
       store.close();
       // Someone who only looks something up on another page finds everything as it was.
       if (!ready.current) return;
@@ -120,7 +125,7 @@ export function useDock() {
   const putAside = useCallback(
     (last: readonly DockItem[]) => {
       if (last.every(isSample)) return;
-      toast.info("Your last batch was put aside.", { id: "aside", duration: 15_000, action: { label: "Bring it back", onClick: () => putBack(last) } });
+      toast.info("Your last batch was put aside.", { id: ASIDE, duration: 15_000, action: { label: "Bring it back", onClick: () => putBack(last) } });
     },
     [isSample, putBack],
   );
@@ -176,7 +181,7 @@ export function useDock() {
     const { list: gone } = now.current;
     if (!gone.length) return;
     set((doc) => ({ ...doc, list: [] }));
-    toast.info(plural(gone.length, "{count} image taken off", "{count} images taken off"), { id: "cleared", action: { label: "Undo", onClick: () => putBack(gone) } });
+    toast.info(plural(gone.length, "{count} image taken off", "{count} images taken off"), { id: TAKEN_OFF, action: { label: "Undo", onClick: () => putBack(gone) } });
   }, [putBack, set]);
 
   /** Puts the list in order once. New images still come in at the end. */

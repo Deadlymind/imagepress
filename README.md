@@ -19,6 +19,7 @@ A press for images. Drop in a batch and it comes out lighter, in the size and fo
 - **See what a file says about you:** camera, owner, place, date, serial number, hidden previews. The press takes it out, reads the finished file once more and says what is gone.
 - **Compare** the original and the result under a line you drag: whole, filling, at 100% or at 200%, and as large as the window allows.
 - **Whole folders.** Drop one, or choose it, and every image in it goes under the press.
+- **Sort the list** by name, by weight, or by how little was taken off.
 - **Name files by a pattern** such as `{name}-{width}` or `{number}-{date}`, with a live example.
 - **Recipes.** Four to start from. Save, rename, import and export your own.
 - **Undo and redo** for the list and for every setting. The batch is still there on your next visit.

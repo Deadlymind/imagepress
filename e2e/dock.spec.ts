@@ -7,7 +7,7 @@ import { isWide } from "../src/lib/image/colours";
 import { webpChunks } from "../src/lib/image/containers";
 import { gif, webp } from "../src/lib/image/fixtures";
 import { png, type Sample, samples } from "./samples";
-import { settle, shoot, sizes, watch } from "./site";
+import { report, settle, shoot, sizes, watch } from "./site";
 
 const rows = (page: Page) => page.locator(".rows-list > .row");
 const total = (page: Page) => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight));
@@ -123,6 +123,12 @@ test("forgets settings and recipes at once when asked to", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Shop tiles" })).toBeVisible();
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await page.getByRole("button", { name: "Clear settings and recipes" }).click();
+  // A recipe is something somebody made, so there is a way back.
+  const stored = () => page.evaluate(() => localStorage.getItem("imagepress:recipes:v1") ?? "");
+  expect(await stored()).not.toContain("Shop tiles");
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  expect(await stored()).toContain("Shop tiles");
   await page.getByRole("button", { name: "Clear settings and recipes" }).click();
   await page.goBack();
   // The images are something else, with a button of their own.
@@ -325,6 +331,81 @@ test("takes whole folders", async ({ page }, info) => {
   await drop(["b.png", "read me.txt", "a.png"]);
   await expect(rows(page)).toHaveCount(5);
   expect((await names(page)).slice(3)).toEqual(["a.png", "b.png"]);
+});
+
+test("takes more than a hundred images at once", async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = watch(page);
+  await page.goto("/compress/");
+  await pressed(page, 3);
+  await page.evaluate(() => {
+    const seen = { longest: 0 };
+    Object.assign(window, { seen });
+    new PerformanceObserver((list) => {
+      for (const { duration } of list.getEntries()) seen.longest = Math.max(seen.longest, Math.round(duration));
+    }).observe({ entryTypes: ["longtask"] });
+  });
+  const many = Array.from({ length: 120 }, (_, i) => png(240, 160, (x, y) => [128 + 90 * Math.sin((x + i) / 9), 120 + 80 * Math.sin((y - i) / 7), (i * 53) % 256, 255], `tile ${i + 1}.png`));
+  const start = Date.now();
+  await add(page, ...many);
+  await expect(rows(page)).toHaveCount(120);
+  const listed = Date.now() - start;
+  await expect(page.locator('.row[data-status="done"]')).toHaveCount(120, { timeout: 120_000 });
+  const done = Date.now() - start;
+  // The page answers while all that goes on, and the list does not weigh it down.
+  const longest = await page.evaluate(() => (window as unknown as { seen: { longest: number } }).seen.longest);
+  report("many", { listed, done, longest });
+  expect(longest).toBeLessThan(1000);
+  await rows(page).nth(60).scrollIntoViewIfNeeded();
+  await settle(page, 400);
+  await shoot(page, "dock-many");
+  const weight = await total(page);
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (120)" }).click());
+  const files = Object.entries(unzipSync(bytes));
+  expect(files).toHaveLength(120);
+  expect(files.reduce((sum, [, data]) => sum + data.length, 0)).toBe(weight);
+  expect(problems).toEqual([]);
+});
+
+test("presses a photo of fifty megapixels", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  // As large as the main camera of a newer phone makes them.
+  const photo = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(8160, 6120);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No canvas");
+      const sky = context.createLinearGradient(0, 0, 0, 6120);
+      sky.addColorStop(0, "#8fb4d8");
+      sky.addColorStop(1, "#223344");
+      context.fillStyle = sky;
+      context.fillRect(0, 0, 8160, 6120);
+      for (let i = 0; i < 40_000; i += 1) {
+        context.fillStyle = `hsl(${(i * 47) % 360} 50% ${30 + ((i * 13) % 40)}%)`;
+        context.fillRect((i * 7919) % 8160, (i * 104_729) % 6120, 6 + (i % 30), 6 + (i % 17));
+      }
+      const url = await new Promise<string>((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(String(reader.result));
+        void canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 }).then((blob) => reader.readAsDataURL(blob));
+      });
+      return url.slice(url.indexOf(",") + 1);
+    }),
+    "base64",
+  );
+  expect(sizeOf(photo)).toEqual([8160, 6120]);
+  const start = Date.now();
+  await add(page, { name: "tower.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toHaveAttribute("data-status", "done", { timeout: 120_000 });
+  report("large", { before: photo.length, after: await total(page), done: Date.now() - start });
+  await settle(page, 400);
+  await shoot(page, "dock-fifty");
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download", exact: true }).click());
+  expect(sizeOf(bytes)).toEqual([8160, 6120]);
+  expect(bytes.length).toBeLessThan(photo.length);
 });
 
 test("leaves an animation whole when it can, and says so when it cannot", async ({ page }) => {

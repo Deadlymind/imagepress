@@ -5,6 +5,8 @@ import { toast } from "@/kit";
 import { clearChoices, clearWork, keptImages } from "@/lib/dock/saved";
 import { useLocale } from "@/use-locale";
 
+const CLEARED = "choices-cleared";
+
 /** What is stored in this browser, with the buttons that remove it. */
 export function SavedHere() {
   useLocale();
@@ -18,6 +20,9 @@ export function SavedHere() {
       active = false;
     };
   }, []);
+
+  // On the next page the settings are in use again and can no longer be put back behind its back.
+  useEffect(() => () => toast.dismiss(CLEARED), []);
 
   const clear = async () => {
     try {
@@ -41,8 +46,8 @@ export function SavedHere() {
           type="button"
           className="btn"
           onClick={() => {
-            clearChoices();
-            toast.success("Settings, recipes and the counter are back to the start");
+            const putBack = clearChoices();
+            toast.success("Settings, recipes and the counter are back to the start", { id: CLEARED, action: { label: "Undo", onClick: putBack } });
           }}
         >
           Clear settings and recipes

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { samples } from "./samples";
+import { png, samples } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const slider = (page: Page) => page.getByRole("slider", { name: "Quality of the photo" });
@@ -158,6 +158,26 @@ async function saved(page: Page, act: () => Promise<void>): Promise<{ name: stri
   const [download] = await Promise.all([page.waitForEvent("download"), act()]);
   return { name: download.suggestedFilename(), bytes: readFileSync(await (download as Download).path()) };
 }
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("presses and saves as before", async ({ page, context }) => {
+    test.setTimeout(150_000);
+    await page.goto("/compress/");
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await page.goto("/");
+    await atRest(page);
+    await expect(page.locator(".bed-facts")).toContainText("similarity");
+    await page.goto("/compress/");
+    await pressed(page, 3);
+    await page.locator("input[data-images]").setInputFiles(png(480, 320, undefined, "ferry.png"));
+    await pressed(page, 1);
+    const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download", exact: true }).click());
+    expect(name).toBe("ferry-min.png");
+    expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+  });
+});
+
 const filesIn = (zip: Buffer) => Object.entries(unzipSync(zip)).map(([name, bytes]) => ({ name, bytes: Buffer.from(bytes) }));
 
 test.describe("the dock", () => {

@@ -13,6 +13,13 @@ const PAGES = [
   { name: "home", address: "/" },
   { name: "dock", address: "/compress/" },
 ];
+/** Beyond what most people have: large screens, a small laptop under its browser bars, and a phone on its side. */
+const EDGES = [
+  { width: 2560, height: 1440 },
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 640 },
+  { width: 844, height: 390 },
+];
 /** Marks a text that is long already. It has no width. */
 const MARK = "\u2060";
 const longer = (text: string) => `${text} ${text.slice(0, Math.ceil(text.length * 0.4)).replace(/[{}|=]/g, "")}${MARK}`;
@@ -87,6 +94,21 @@ async function misfits(page: Page, picture: string, prepare?: (page: Page) => Pr
 }
 
 for (const { name, address } of PAGES) {
+  test(`${name} fits on very large and very low screens`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const list: string[] = [];
+    for (const screen of EDGES) {
+      await page.setViewportSize(screen);
+      await page.goto(address);
+      await ready(page, name);
+      await settle(page, 600);
+      // On its side a phone has no room for a tall photo; there the page scrolls.
+      for (const found of [...(await overflow(page)), ...(screen.height > 500 ? await cramped(page) : [])]) list.push(`${screen.width}: ${found}`);
+      await shoot(page, `edge-${name}-${screen.width}`);
+    }
+    expect(list).toEqual([]);
+  });
+
   test(`${name} has room for words that are 40 percent longer`, async ({ page }) => {
     test.setTimeout(120_000);
     const words = Object.fromEntries(dictionary().map((key) => [key, longer(key)]));
