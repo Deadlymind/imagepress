@@ -57,6 +57,7 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
   const facts = output
     ? [output.format === format ? FORMAT_LABEL[format] : t("{from} to {to}", { from: FORMAT_LABEL[format], to: FORMAT_LABEL[output.format] }), resized ? t("{from} to {to}", { from: pixels(output.srcWidth, output.srcHeight), to: pixels(output.width, output.height) }) : pixels(output.width, output.height)]
     : [FORMAT_LABEL[format], formatBytes(file.size, lang)];
+  const shareText = `${percent > 0 ? "−" : percent < 0 ? "+" : ""}${formatPercent(Math.abs(percent), lang)}`;
   const thumb = store.url(id, output?.thumb);
   const place = output?.after?.place ? "there" : output?.before?.place ? "gone" : null;
 
@@ -109,6 +110,9 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
             <b className="nums" data-weight={output.blob.size}>
               {formatBytes(output.blob.size, lang)}
             </b>
+            <span className="bar-share nums" aria-hidden="true" dir="ltr">
+              {shareText}
+            </span>
           </p>
         ) : null}
         {output && !working ? (
@@ -132,9 +136,8 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
       <p className="row-share nums">
         {output && !working ? (
           <>
-            <span aria-hidden="true" dir="ltr">
-              {percent > 0 ? "−" : percent < 0 ? "+" : ""}
-              {formatPercent(Math.abs(percent), lang)}
+            <span className="share-sign" aria-hidden="true" dir="ltr">
+              {shareText}
             </span>
             <span className="plain">{percent >= 0 ? t("{percent} percent smaller", { percent }) : t("{percent} percent larger", { percent: -percent })}</span>
           </>

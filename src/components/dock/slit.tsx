@@ -95,7 +95,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
   if (!file || !format) return null;
 
   const name = displayName(file);
-  const shown = view ?? (picture ? automaticView(picture) : "whole");
+  const shown = view ?? (picture && stage.width ? automaticView(picture, stage) : "whole");
   const placed = picture && stage.width ? placeOf(stage, picture, zoomOf(shown, stage, picture), pan) : null;
   const cut = placed && output ? cutAt(split, stage, placed) : null;
   const movable = placed !== null && (placed.room.x > 0 || placed.room.y > 0);
@@ -114,7 +114,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
       y: Math.min(room.y, Math.max(-room.y, Math.min(room.y, Math.max(-room.y, before.y)) + by.y)),
     }));
   };
-  const grab = (part: "line" | "picture") => (event: PointerEvent<HTMLElement>) => {
+  const grab = (part: "line" | "picture", event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -163,7 +163,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
         tabIndex={movable ? 0 : undefined}
         role="group"
         aria-label={t("Picture. Drag it, or use the arrow keys, to see the rest.")}
-        onPointerDown={grab("picture")}
+        onPointerDown={(event) => grab("picture", event)}
         onKeyDown={pictureByKey}
         {...hand}
       >
@@ -203,7 +203,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
               aria-valuenow={percent}
               aria-valuetext={t("{percent} original, {rest} pressed", { percent: formatPercent(percent, lang), rest: formatPercent(100 - percent, lang) })}
               onKeyDown={lineByKey}
-              onPointerDown={grab("line")}
+              onPointerDown={(event) => grab("line", event)}
               {...hand}
             >
               <ChevronsLeftRight size={26} strokeWidth={2} aria-hidden="true" />

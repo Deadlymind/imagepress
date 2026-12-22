@@ -113,6 +113,7 @@
 .slit {
   position: relative;
   z-index: 1;
+  grid-row: 3;
   container-type: size;
   background: var(--steel-deep);
   /* The photo ends where the plate presses on it. */
@@ -150,6 +151,7 @@
 .bed {
   position: relative;
   z-index: 4;
+  grid-row: 4;
 }
 .weight-bar {
   height: 16px;

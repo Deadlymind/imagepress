@@ -1,0 +1,218 @@
+// The finer points of the dock: what comes in, what is asked for, and what goes out.
+import { readFileSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import { unzipSync } from "fflate";
+import { png, type Sample, samples } from "./samples";
+import { settle, shoot, watch } from "./site";
+
+const rows = (page: Page) => page.locator(".rows-list > .row");
+const total = (page: Page) => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight));
+const add = (page: Page, ...files: Sample[]) => page.locator("input[data-images]").setInputFiles(files);
+async function pressed(page: Page, count: number): Promise<void> {
+  await expect(page.locator('.row[data-status="done"]')).toHaveCount(count, { timeout: 60_000 });
+}
+async function saved(page: Page, act: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
+}
+const sizeOf = (bytes: Buffer) => {
+  if (bytes.subarray(1, 4).toString() === "PNG") return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  // JPEG: the first frame header.
+  for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) if ([0xc0, 0xc1, 0xc2].includes(bytes[at + 1])) return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)];
+  throw new Error("No size");
+};
+
+/** Two small pictures with enough in them that quality matters. */
+const harbour = () => png(720, 480, (x, y) => [128 + 90 * Math.sin(x / 9 + y / 31), 120 + 80 * Math.sin(y / 7), 150 + 60 * Math.cos((x + y) / 13), 255], "harbour.png");
+const lamp = () => png(400, 600, (x, y) => [255 - Math.hypot(x - 200, y - 200) / 2, 180 + 40 * Math.sin(y / 5), 70 + (x * y) % 40, x < 40 ? 0 : 255], "lamp.png");
+
+/** Opens the dock with two pictures of one's own on it. */
+async function open(page: Page): Promise<string[]> {
+  const problems = watch(page);
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  await add(page, harbour(), lamp());
+  await expect(rows(page)).toHaveCount(2);
+  await pressed(page, 2);
+  return problems;
+}
+const names = (page: Page) => page.locator(".row-words strong").allTextContents();
+
+test("own images take the place of the samples, and come back after a reload", async ({ page }) => {
+  const problems = await open(page);
+  expect(await names(page)).toEqual(["harbour.png", "lamp.png"]);
+  await rows(page).nth(1).locator(".row-main").click();
+  await page.getByRole("tab", { name: "This image" }).click();
+  await page.getByRole("switch", { name: "Quality for this image alone" }).check();
+  await pressed(page, 2);
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await pressed(page, 2);
+  expect(await names(page)).toEqual(["harbour.png", "lamp.png"]);
+  await rows(page).nth(1).locator(".row-main").click();
+  await page.getByRole("tab", { name: "This image" }).click();
+  await expect(page.getByRole("switch", { name: "Quality for this image alone" })).toBeChecked();
+
+  // Without permission to keep it, the batch is gone next time.
+  await page.getByRole("tab", { name: "All images" }).click();
+  await page.getByRole("switch", { name: "Keep the batch for next time" }).uncheck();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  expect((await names(page))[0]).toBe("fjord-cabins.jpg");
+  expect(problems).toEqual([]);
+});
+
+test("says what it leaves out and what went wrong", async ({ page }) => {
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  const broken: Sample = { name: "torn.jpg", mimeType: "image/jpeg", buffer: Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb0043000806", "hex") };
+  await add(page, harbour(), samples.text(), broken);
+  await expect(page.getByText("1 file skipped: not a supported image")).toBeVisible();
+  await expect(page.getByText("notes.txt")).toBeVisible();
+  await expect(rows(page)).toHaveCount(2);
+  await pressed(page, 1);
+  const torn = rows(page).nth(1);
+  await expect(torn).toHaveAttribute("data-status", "failed");
+  await expect(torn.getByRole("button", { name: "Try again" })).toBeVisible();
+  await torn.locator(".row-main").click();
+  await expect(page.locator(".slit-room").getByRole("alert")).toBeVisible();
+  await settle(page, 300);
+  await shoot(page, "dock-failed");
+  // What failed is not part of the sum or of the download.
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
+
+  await page.getByRole("button", { name: "Clear the list" }).click();
+  await expect(page.getByRole("heading", { name: "Drop images here" })).toBeVisible();
+  await settle(page, 300);
+  await shoot(page, "dock-empty");
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(rows(page)).toHaveCount(2);
+});
+
+test("takes images that are dropped and pasted", async ({ page }) => {
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  const hand = async (kind: "drop" | "paste", sample: Sample) =>
+    page.evaluate(
+      ({ kind, name, type, data }) => {
+        const files = new DataTransfer();
+        files.items.add(new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], name, { type }));
+        if (kind === "paste") document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true }));
+        else for (const step of ["dragenter", "dragover", "drop"]) document.body.dispatchEvent(new DragEvent(step, { dataTransfer: files, bubbles: true, cancelable: true }));
+      },
+      { kind, name: sample.name, type: sample.mimeType, data: sample.buffer.toString("base64") },
+    );
+  await hand("drop", harbour());
+  await expect(rows(page)).toHaveCount(1);
+  await hand("paste", { ...lamp(), name: "image.png" });
+  await expect(rows(page)).toHaveCount(2);
+  expect(await names(page)).toEqual(["harbour.png", "pasted-1.png"]);
+});
+
+test("converts, resizes and names files as asked", async ({ page }) => {
+  await open(page);
+  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Resize mode" }).selectOption({ label: "Exact size" });
+  await page.getByRole("textbox", { name: "Width", exact: true }).fill("300");
+  await page.getByRole("textbox", { name: "Height", exact: true }).fill("200");
+  const pattern = page.getByRole("textbox", { name: "Pattern" });
+  await pattern.fill("{number}-{name}-{wide}");
+  await expect(page.getByText("{wide} means nothing here, so it stays as it is.")).toBeVisible();
+  await pattern.fill("{number}-{name}-");
+  await page.getByRole("group", { name: "Put into the pattern" }).getByRole("button", { name: "Width" }).click();
+  await expect(pattern).toHaveValue("{number}-{name}-{width}");
+  await expect(pattern).toBeFocused();
+  await expect(page.locator(".name-example")).toContainText("01-harbour-300.jpg");
+  await pressed(page, 2);
+  await expect(rows(page).first()).toContainText("PNG to JPEG");
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  const files = Object.entries(unzipSync(bytes)).map(([name, data]) => ({ name, bytes: Buffer.from(data) }));
+  expect(files.map(({ name }) => name)).toEqual(["01-harbour-300.jpg", "02-lamp-300.jpg"]);
+  for (const file of files) expect(sizeOf(file.bytes)).toEqual([300, 200]);
+});
+
+test("makes a set of widths with its markup", async ({ page }) => {
+  await open(page);
+  await page.locator(".choice").getByText("WebP", { exact: true }).click();
+  await page.getByRole("switch", { name: "Make a set for a web page" }).check();
+  const widths = page.getByRole("textbox", { name: "Widths in pixels" });
+  await widths.fill("320, 160, 9999, 160");
+  await widths.blur();
+  await expect(widths).toHaveValue("160, 320");
+  await pressed(page, 2);
+  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole("tab", { name: "This image" }).click();
+  await expect(page.locator(".files li")).toHaveCount(3);
+  await settle(page, 200);
+  await shoot(page, "dock-widths");
+  await page.getByRole("button", { name: "Copy the markup" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("harbour-min-160w.webp 160w");
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  const files = unzipSync(bytes);
+  expect(Object.keys(files).sort()).toEqual(["harbour-min-160w.webp", "harbour-min-320w.webp", "harbour-min-720w.jpg", "lamp-min-160w.webp", "lamp-min-320w.webp", "lamp-min-400w.png", "pictures.html"]);
+  const markup = Buffer.from(files["pictures.html"]).toString();
+  expect(markup).toContain('<source\n    type="image/webp"');
+  expect(markup).toContain('src="lamp-min-400w.png"');
+});
+
+test("waits for the word when live update is off", async ({ page }) => {
+  await open(page);
+  const before = await total(page);
+  await page.getByRole("switch", { name: "Live update" }).uncheck();
+  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await expect(page.getByText("Settings changed. 2 images still use the old ones.")).toBeVisible();
+  await expect(rows(page).first()).toContainText("Old settings");
+  expect(await total(page)).toBe(before);
+  await settle(page, 200);
+  await shoot(page, "dock-stale");
+  await page.getByRole("button", { name: "Apply settings" }).click();
+  await expect(rows(page).first()).toContainText("PNG to JPEG", { timeout: 30_000 });
+  await expect(page.getByText("Settings changed.")).toHaveCount(0);
+});
+
+test("keeps settings under a name", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Thumbnail" }).click();
+  await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Save as a recipe" }).click();
+  await page.getByRole("textbox", { name: "Name of the recipe" }).fill("  Shop   tiles ");
+  await page.keyboard.press("Enter");
+  const own = page.getByRole("button", { name: "Shop tiles" });
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Web", exact: true }).click();
+  await page.reload();
+  await own.click();
+  await expect(page.getByRole("radio", { name: "JPEG" })).toBeChecked();
+
+  const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Export" }).click());
+  expect(name).toBe("imagepress-recipes.json");
+  expect(JSON.parse(bytes.toString()).recipes).toMatchObject([{ name: "Shop tiles", settings: { format: "jpeg", resize: { mode: "exact", width: 320 } } }]);
+  const bring = (content: Buffer) => page.locator('input[aria-label="Import recipes"]').setInputFiles({ name: "recipes.json", mimeType: "application/json", buffer: content });
+  await bring(bytes);
+  await expect(page.getByText("You have these recipes already.")).toBeVisible();
+  await bring(Buffer.from("no recipe at all"));
+  await expect(page.getByText("This file holds no recipes.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "Name of the recipe" }).fill("Shelf tiles");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveCount(0);
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("counts what it has taken off, once for each image", async ({ page }) => {
+  await open(page);
+  const label = page.getByText(/taken off 2 images on this device since/);
+  await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  await expect(label).toBeVisible();
+  const said = await label.locator("..").textContent();
+  await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  await expect(label.locator("..")).toHaveText(said ?? "");
+  await page.getByRole("button", { name: "Set the counter to zero" }).click();
+  await expect(label).toHaveCount(0);
+});

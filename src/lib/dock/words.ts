@@ -7,7 +7,8 @@ import type { EncodeSettings, ProcessOutput } from "../image/types";
 /** "JPEG, 2400 × 1600, 2.08 MB" with the separators of the language. */
 export const listOf = (parts: readonly string[], lang = locale()): string => new Intl.ListFormat(lang, { type: "unit", style: "long" }).format(parts);
 
-export const pixels = (width: number, height: number): string => `${width} × ${height}`;
+/** "2400 × 1600", which never breaks across two lines. */
+export const pixels = (width: number, height: number): string => `${width}\u00a0×\u00a0${height}`;
 
 /** How hard an image was pressed: "Quality 71, similarity 98.8". */
 export function strengthOf(output: ProcessOutput, own: boolean, lang = locale()): string {

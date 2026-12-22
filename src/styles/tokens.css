@@ -30,6 +30,8 @@
   --on-red: #ffffff;
   /* What an image weighed before. After is always red. */
   --before: #76838f;
+  /* The part of an image that is done, while it is on the press. */
+  --work: var(--steel);
 
   --focus: var(--ink);
   --display: var(--font-display), var(--font-text), "Arial Narrow", sans-serif;
@@ -71,4 +73,5 @@
   --red-text: #ff7d6a;
   --on-red: #12171d;
   --before: #74818e;
+  --work: var(--edge);
 }

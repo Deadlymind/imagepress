@@ -157,7 +157,11 @@ export function useDock() {
   /** Changes settings by hand, which leaves the recipe. Give drags and typing a label, so that they undo in one step. */
   const change = useCallback(
     (patch: Partial<Settings> | ((now: Settings) => Partial<Settings>), label?: string) => {
-      set((doc) => ({ ...doc, settings: { ...doc.settings, recipe: null, ...(typeof patch === "function" ? patch(doc.settings) : patch) } }), label);
+      set((doc) => {
+        const next = { ...doc.settings, recipe: null, ...(typeof patch === "function" ? patch(doc.settings) : patch) };
+        // Choosing again what is chosen already is no step to undo.
+        return JSON.stringify(next) === JSON.stringify(doc.settings) ? doc : { ...doc, settings: next };
+      }, label);
     },
     [set],
   );
@@ -274,7 +278,15 @@ export function useDock() {
 
   const count = useCallback((ids: readonly string[]) => setCounted((before) => new Set([...before, ...ids])), []);
   /** Replaces all settings at once, as recipes and the reset do. */
-  const replace = useCallback((next: (settings: Settings) => Settings) => set((doc) => ({ ...doc, settings: next(doc.settings) })), [set]);
+  const replace = useCallback(
+    (next: (settings: Settings) => Settings) => {
+      set((doc) => {
+        const settings = next(doc.settings);
+        return JSON.stringify(settings) === JSON.stringify(doc.settings) ? doc : { ...doc, settings };
+      });
+    },
+    [set],
+  );
 
   return {
     store,

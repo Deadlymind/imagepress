@@ -6,7 +6,8 @@
 }
 .slit-stage {
   position: relative;
-  height: clamp(210px, 37vh, 520px);
+  /* What is left above three rows of the list. */
+  height: clamp(190px, 100svh - 624px, 42svh);
   overflow: hidden;
   background: var(--steel-deep);
   cursor: ew-resize;
@@ -162,7 +163,7 @@
 }
 @media (max-width: 640px) {
   .slit-stage {
-    height: clamp(180px, 29vh, 300px);
+    height: clamp(170px, 29svh, 300px);
   }
   .slit-stage .grip {
     left: clamp(34px, var(--split), calc(100% - 34px));

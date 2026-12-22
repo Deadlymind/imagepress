@@ -1,6 +1,8 @@
 // The main journeys of ImagePress, in the built site and with the real encoders.
-import { expect, type Page, test } from "@playwright/test";
-import { settle, shoot, sizes, watch } from "./site";
+import { readFileSync } from "node:fs";
+import { type Download, expect, type Page, test } from "@playwright/test";
+import { unzipSync } from "fflate";
+import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const slider = (page: Page) => page.getByRole("slider", { name: "Quality of the photo" });
 const quality = async (page: Page) => Number(await slider(page).getAttribute("aria-valuenow"));
@@ -96,14 +98,16 @@ test("the home page works out its figures on the spot", async ({ page }) => {
 
   await page.locator(".contest").scrollIntoViewIfNeeded();
   const lanes = page.locator(".lanes li");
-  await expect(page.locator('.lanes [data-state="done"], .lanes [data-state="missing"]')).toHaveCount(4, { timeout: 60_000 });
+  // One lane for each format this browser can write: Chrome has no AVIF encoder and says so once.
+  await expect(page.locator('.lanes [data-state="done"]')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByText("This browser cannot write AVIF, so it is not offered.")).toBeVisible();
   const weights = await lanes.locator("[data-weight]").evaluateAll((all) => all.map((one) => Number((one as HTMLElement).dataset.weight)));
   // A lossless PNG of a photo is far heavier than everything else.
   expect(Math.max(...weights)).toBe(weights.at(-1));
   await page.waitForTimeout(500);
   await shoot(page, "home-contest");
   await page.getByRole("radio", { name: "A screenshot" }).check({ force: true });
-  await expect(page.locator('.lanes [data-state="done"], .lanes [data-state="missing"]')).toHaveCount(4, { timeout: 60_000 });
+  await expect(page.locator('.lanes [data-state="done"]')).toHaveCount(3, { timeout: 60_000 });
   await page.waitForTimeout(500);
   await shoot(page, "home-contest-screenshot");
 
@@ -123,4 +127,167 @@ test("the home page works out its figures on the spot", async ({ page }) => {
   await shoot(page, "home-spread");
   await shoot(page, "home-all", true);
   expect(problems).toEqual([]);
+});
+
+const rows = (page: Page) => page.locator(".rows-list > .row");
+const total = (page: Page) => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight));
+/** Waits until so many images are pressed and none is on the press any more. */
+async function pressed(page: Page, count: number): Promise<void> {
+  await expect(page.locator('.row[data-status="done"]')).toHaveCount(count, { timeout: 90_000 });
+  await expect(rows(page)).toHaveCount(count);
+}
+async function saved(page: Page, act: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  return { name: download.suggestedFilename(), bytes: readFileSync(await (download as Download).path()) };
+}
+const filesIn = (zip: Buffer) => Object.entries(unzipSync(zip)).map(([name, bytes]) => ({ name, bytes: Buffer.from(bytes) }));
+
+test.describe("the dock", () => {
+  test("opens with samples, weighs them and saves a ZIP without their notes", async ({ page }) => {
+    test.setTimeout(150_000);
+    const problems = watch(page);
+    await page.goto("/compress/");
+    await pressed(page, 3);
+    const weight = await total(page);
+    expect(weight).toBeGreaterThan(100_000);
+    expect(weight).toBeLessThan(1_200_000);
+    await expect(rows(page).first()).toContainText("Place removed");
+    await settle(page, 500);
+    await shoot(page, "dock-done");
+
+    const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (3)" }).click());
+    expect(name).toBe("imagepress-3-images.zip");
+    const files = filesIn(bytes);
+    expect(files.map((file) => file.name)).toEqual(["fjord-cabins-min.jpg", "tide-table-min.png", "shoal-poster-min.png"]);
+    // The huge figure is what the files really weigh.
+    expect(files.reduce((sum, file) => sum + file.bytes.length, 0)).toBe(weight);
+    const [photo, table] = files;
+    expect(photo.bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+    for (const word of ["Pinhole", "Olive Aperture", "Exif", "xpacket"]) expect(photo.bytes.includes(word), `${word} is gone`).toBe(false);
+    expect(table.bytes.subarray(1, 4).toString()).toBe("PNG");
+    await expect(page.getByText("Saved imagepress-3-images.zip")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("goes back and forth, and keeps the work for the next visit", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/compress/?sample=photo");
+    await pressed(page, 1);
+    const kept = await total(page);
+    await page.getByRole("radio", { name: "Set the quality" }).check();
+    await page.getByRole("textbox", { name: "Quality", exact: true }).fill("25");
+    await expect.poll(() => total(page), { timeout: 30_000 }).toBeLessThan(kept / 1.5);
+    await pressed(page, 1);
+    const light = await total(page);
+    await expect(rows(page).first()).toContainText("Quality 25");
+
+    // One step for the number, one for the way to press.
+    await page.keyboard.press("Escape");
+    await page.locator("h1").click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.getByRole("radio", { name: "Keep the look" })).toBeChecked();
+    await expect.poll(() => total(page)).toBe(kept);
+    await page.getByRole("button", { name: "Redo" }).click();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(() => total(page), { timeout: 30_000 }).toBe(light);
+
+    await page.getByRole("textbox", { name: "Pattern" }).fill("cabins-{width}");
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await pressed(page, 1);
+    expect(await total(page)).toBe(light);
+    const { name, bytes } = await saved(page, () => page.keyboard.press("ControlOrMeta+s"));
+    expect(name).toBe("cabins-2400.jpg");
+    expect(bytes.length).toBe(light);
+  });
+
+  test("takes the photo over from the home page as it was pressed there", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/");
+    await atRest(page);
+    await slider(page).focus();
+    await page.keyboard.press("PageDown");
+    await expect.poll(async () => (await page.locator(".bed-facts").textContent())?.includes("similarity")).toBe(true);
+    await page.waitForTimeout(1500);
+    const [wanted, weight] = [await quality(page), await weightOf(page)];
+    await page.getByRole("link", { name: "Open this photo in the compressor" }).click();
+    await page.waitForURL("**/compress/**");
+    await pressed(page, 1);
+    await expect(rows(page).first()).toContainText(`Quality ${wanted}, for this image alone`);
+    expect(await total(page)).toBe(weight);
+    expect(new URL(page.url()).search).toBe("");
+
+    await page.getByRole("tab", { name: "This image" }).click();
+    const notes = page.getByRole("table");
+    await expect(notes.getByRole("row", { name: /Place/ })).toContainText("67.9021° N, 14.0039° E");
+    await expect(notes.getByRole("row", { name: /Place/ })).toContainText("Gone");
+    await settle(page, 300);
+    await shoot(page, "dock-image");
+  });
+
+  test("can be used with the keyboard alone", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/compress/");
+    await pressed(page, 3);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Add images" })).toBeFocused();
+
+    const line = page.getByRole("slider", { name: "Comparison position" });
+    await line.focus();
+    await page.keyboard.press("Home");
+    await expect(line).toHaveAttribute("aria-valuenow", "0");
+    await page.keyboard.press("PageUp");
+    await page.keyboard.press("ArrowRight");
+    await expect(line).toHaveAttribute("aria-valuenow", "12");
+
+    const names = page.locator(".row-main");
+    await names.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(names.nth(1)).toBeFocused();
+    await expect(names.nth(1)).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(".slit-name")).toHaveText("tide-table.png");
+    await page.keyboard.press("k");
+    await expect(page.locator(".slit-name")).toHaveText("fjord-cabins.jpg");
+    await names.nth(1).focus();
+    await page.keyboard.press("Delete");
+    await expect(rows(page)).toHaveCount(2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await pressed(page, 3);
+    const { name } = await saved(page, () => page.keyboard.press("ControlOrMeta+s"));
+    expect(name).toBe("imagepress-3-images.zip");
+  });
+
+  test("works on a phone, with the settings in a sheet", async ({ browser }) => {
+    test.setTimeout(150_000);
+    const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const problems = watch(page);
+    await page.goto("/compress/");
+    await pressed(page, 3);
+    await settle(page, 400);
+    await shoot(page, "dock-phone");
+    await page.getByRole("button", { name: "Settings", exact: true }).tap();
+    const sheet = page.getByRole("complementary", { name: "Settings" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByText("Hit a size").tap();
+    await sheet.getByRole("button", { name: "100 KB" }).tap();
+    await page.waitForTimeout(400);
+    await shoot(page, "dock-phone-settings");
+    await sheet.getByRole("button", { name: "Close the settings" }).tap();
+    await expect(sheet).toBeHidden();
+    await pressed(page, 3);
+    await expect.poll(async () => Math.max(...(await page.locator(".bar-after [data-weight]").evaluateAll((all) => all.map((one) => Number((one as HTMLElement).dataset.weight))))), { timeout: 60_000 }).toBeLessThanOrEqual(100_000);
+    await pressed(page, 3);
+    expect(await overflow(page)).toEqual([]);
+    await page.evaluate(() => scrollTo(0, 330));
+    await settle(page, 300);
+    await shoot(page, "dock-phone-list");
+    const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (3)" }).tap());
+    for (const file of filesIn(bytes)) expect(file.bytes.length).toBeLessThanOrEqual(100_000);
+    expect(problems).toEqual([]);
+    await context.close();
+  });
 });

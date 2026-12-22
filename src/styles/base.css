@@ -192,7 +192,7 @@ select {
   border-color: var(--red);
   color: var(--on-red);
 }
-.btn-red:hover {
+.btn-red:hover:not(:disabled) {
   background: var(--red-down);
   border-color: var(--red-down);
 }
@@ -209,6 +209,11 @@ select {
 .on-steel .btn:not(.btn-red):hover {
   border-color: var(--on-steel);
   background: color-mix(in srgb, var(--on-steel) 10%, transparent);
+}
+.on-steel .btn:disabled {
+  background: var(--steel-deep);
+  border-color: transparent;
+  color: var(--on-steel-muted);
 }
 .icon-btn {
   display: inline-grid;

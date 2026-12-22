@@ -52,7 +52,7 @@ export function NumberField({ label, hideLabel, value, min, max, onCommit, empty
               if (next >= min && next <= max) onCommit(next);
             }}
             onBlur={() => {
-              if (draft) take(Number(draft));
+              if (draft && Number(draft) !== value) take(Number(draft));
               else setDraft(null);
             }}
             onKeyDown={(event) => {

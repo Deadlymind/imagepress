@@ -10,8 +10,11 @@ export interface Point {
   y: number;
 }
 
-/** Wide pictures fill the slit, all others show whole. */
-export const automaticView = (picture: Size): View => (picture.width >= picture.height * 1.2 ? "fill" : "whole");
+/** Small pictures show pixel by pixel, wide ones fill the slit, and tall ones show whole. */
+export function automaticView(picture: Size, stage: Size): View {
+  if (picture.width <= stage.width && picture.height <= stage.height) return "one";
+  return picture.width >= picture.height * 1.2 ? "fill" : "whole";
+}
 
 /** How many screen pixels one pixel of the picture gets. */
 export function zoomOf(view: View, stage: Size, picture: Size): number {
@@ -19,9 +22,7 @@ export function zoomOf(view: View, stage: Size, picture: Size): number {
   if (view === "two") return 2;
   const across = stage.width / picture.width;
   const down = stage.height / picture.height;
-  const whole = Math.min(across, down, 1);
-  // A small picture is not blown up until nothing can be judged any more.
-  return view === "whole" ? whole : Math.max(whole, Math.min(Math.max(across, down), 1.5));
+  return view === "whole" ? Math.min(across, down, 1) : Math.max(across, down);
 }
 
 export interface Placed extends Size {

@@ -1,6 +1,6 @@
 "use client";
 import { ArrowDownToLine, SlidersHorizontal } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { tally } from "@/lib/dock/stores";
@@ -39,6 +39,15 @@ interface BedProps {
 export function Bed({ totals, ready, files, saving, onSave, onStop, onApply, like, make }: BedProps) {
   const lang = useLocale();
   const saved = useStored(tally);
+  const jaw = useRef<HTMLElement>(null);
+  // Long words or a notice make it taller; the settings beside the list have to end where it begins.
+  useEffect(() => {
+    const element = jaw.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => element.parentElement?.style.setProperty("--bed", `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const { images, done, working, stale, before, after } = totals;
   const percent = percentSaved(before, after);
   const share = before > 0 ? after / before : 1;
@@ -63,7 +72,7 @@ export function Bed({ totals, ready, files, saving, onSave, onStop, onApply, lik
   }
 
   return (
-    <section className="dock-bed on-steel" aria-label={t("Batch totals")} style={{ "--left": Math.min(1, share), "--wdth": narrowing(images ? 1 - share : 0) } as CSSProperties}>
+    <section ref={jaw} className="dock-bed on-steel" data-working={working > 0 || undefined} aria-label={t("Batch totals")} style={{ "--left": Math.min(1, share), "--wdth": narrowing(images ? 1 - share : 0) } as CSSProperties}>
       {stale ? (
         <div className="bed-notice">
           <p>{plural(stale, "Settings changed. {count} image still uses the old ones.", "Settings changed. {count} images still use the old ones.")}</p>
@@ -91,7 +100,7 @@ export function Bed({ totals, ready, files, saving, onSave, onStop, onApply, lik
             Settings
           </button>
           {working ? (
-            <button type="button" className="btn" onClick={onStop}>
+            <button type="button" className="btn bed-stop" onClick={onStop}>
               Cancel all
             </button>
           ) : like ? (

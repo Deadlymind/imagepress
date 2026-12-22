@@ -30,13 +30,14 @@ describe("the picture under the press", () => {
   const stage = { width: 1000, height: 300 };
   const photo = { width: 2400, height: 1600 };
 
-  it("fills the slit with wide pictures and shows tall ones whole", () => {
-    expect(automaticView(photo)).toBe("fill");
-    expect(automaticView({ width: 1080, height: 1920 })).toBe("whole");
+  it("fills the slit with wide pictures, shows tall ones whole and small ones as they are", () => {
+    expect(automaticView(photo, stage)).toBe("fill");
+    expect(automaticView({ width: 1080, height: 1920 }, stage)).toBe("whole");
+    expect(automaticView({ width: 320, height: 200 }, stage)).toBe("one");
     expect(zoomOf("fill", stage, photo)).toBeCloseTo(1000 / 2400);
     expect(zoomOf("whole", stage, photo)).toBeCloseTo(300 / 1600);
     expect(zoomOf("whole", stage, { width: 100, height: 100 })).toBe(1);
-    expect(zoomOf("fill", stage, { width: 100, height: 100 })).toBe(1.5);
+    expect(zoomOf("fill", stage, { width: 100, height: 100 })).toBe(10);
     expect(zoomOf("two", stage, photo)).toBe(2);
   });
 

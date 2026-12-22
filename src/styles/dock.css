@@ -6,7 +6,9 @@ body:has(.dock) {
   --page: 100vw;
 }
 .dock {
-  --head: 76px;
+  /* The open slot between the plate and the picture. */
+  --slot: 16px;
+  --head: calc(68px + var(--slot));
   --bed: 134px;
   display: grid;
   grid-template:
@@ -24,11 +26,11 @@ body:has(.dock) {
   height: var(--head);
   background: var(--steel-deep);
 }
-/* The rams show while the plate is down, which is while images are being pressed. */
+/* While images are being pressed the plate is down: it closes the slot, and the rams show above it. */
 .dock-rams {
   position: absolute;
   inset: 0 0 auto;
-  height: 16px;
+  height: calc(var(--slot) + 2px);
   display: flex;
   justify-content: space-between;
   padding-inline: 14%;
@@ -39,17 +41,16 @@ body:has(.dock) {
 }
 .dock-plate {
   position: relative;
-  height: 100%;
+  height: calc(100% - var(--slot));
   display: flex;
   align-items: center;
   gap: 20px;
   padding-inline: var(--side);
   background: var(--steel);
-  border-block-end: 8px solid var(--steel-deep);
   transition: transform 0.18s cubic-bezier(0.3, 0, 0.3, 1);
 }
 .dock-head[data-pressing] .dock-plate {
-  transform: translateY(14px);
+  transform: translateY(var(--slot));
 }
 .dock-title {
   margin-inline-end: auto;
@@ -66,6 +67,7 @@ body:has(.dock) {
 }
 .dock-tools .btn {
   margin-inline-end: 8px;
+  white-space: nowrap;
 }
 
 .dock-main {
@@ -227,7 +229,10 @@ body:has(.dock) {
   color: var(--ink);
 }
 .bar-work > i {
-  background: linear-gradient(var(--steel), var(--steel)) 0 0 / calc(var(--done) * 100%) 100% no-repeat var(--line);
+  background: linear-gradient(var(--work), var(--work)) 0 0 / calc(var(--done) * 100%) 100% no-repeat var(--line);
+}
+.bar-share {
+  display: none;
 }
 [dir="rtl"] .bar-work > i {
   background-position: 100% 0;
@@ -272,8 +277,15 @@ body:has(.dock) {
   color: var(--muted);
 }
 
-@container dock (max-width: 760px) {
+/* Half the marks are enough where the scale is short. */
+@container dock (max-width: 900px) {
+  .ruler span:nth-child(even) {
+    display: none;
+  }
+}
+@container dock (max-width: 700px) {
   .rows {
+    --label: 146px;
     padding-block-start: 14px;
   }
   .rows-head {
@@ -283,15 +295,24 @@ body:has(.dock) {
     display: none;
   }
   .row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) 0 auto;
     gap: 10px 12px;
   }
   .row-weight {
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  .row-share {
-    font-size: 24px;
+  /* Said to screen readers; on screen it stands behind the new weight. */
+  .share-sign {
+    display: none;
+  }
+  .bar-share {
+    display: inline;
+    font-family: var(--display);
+    font-weight: 700;
+    font-variation-settings: "wdth" 84;
+    font-size: 17px;
+    color: var(--muted);
   }
 }
 
@@ -434,8 +455,9 @@ body:has(.dock) {
 }
 @media (max-width: 640px) {
   .dock {
-    --head: 60px;
-    --title: 34px;
+    --slot: 10px;
+    --head: calc(56px + var(--slot));
+    --title: 32px;
   }
   /* The title scrolls away; the tools stay. */
   .dock-head {
@@ -446,7 +468,6 @@ body:has(.dock) {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    border-block-end-width: 6px;
   }
   .dock-title {
     height: var(--title);
@@ -501,8 +522,12 @@ body:has(.dock) {
   .dock-bed .bed-doors {
     grid-column: 1 / -1;
   }
-  .dock-bed .bed-doors .btn-red {
+  .dock-bed .bed-doors :is(.btn-red, .bed-stop) {
     flex: 1;
+  }
+  /* Nothing can be saved while the press works, so stopping it takes that place. */
+  .dock-bed[data-working] .btn-red {
+    display: none;
   }
   .dock-bed .bed-doors .btn {
     min-height: 50px;
@@ -527,6 +552,17 @@ body:has(.dock) {
 @media (prefers-reduced-motion: reduce) {
   .dock-head[data-pressing] .dock-plate {
     transform: none;
+  }
+}
+@media (max-height: 800px) and (min-width: 641px) {
+  .dock {
+    --bed: 104px;
+  }
+  .dock-bed .bed-row {
+    padding-block: 10px 12px;
+  }
+  .dock-bed .bed-weight {
+    font-size: clamp(44px, 4.6vw, 62px);
   }
 }
 /* On low screens, such as a phone on its side, nothing but the tools and the scale may stick. */
