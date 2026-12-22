@@ -18,7 +18,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
         a: "100 is a perfect copy. From about 98.8 most people see no difference side by side, and that is where the normal setting stops. The strict setting asks for 99.3 and the loose one for 97.5. It is a measurement, not an opinion, so open the comparison when a picture matters to you.",
       },
       {
-        q: "How does the target file size mode work?",
+        q: "How does “Hit a size” work?",
         a: "Enter a size in kilobytes and ImagePress encodes each image several times, searching for the highest quality that still lands under your target. If the lowest acceptable quality is still too big, it can shrink the dimensions step by step until the file fits. You can switch that off; images that cannot reach the target are then marked \"Over target\".",
       },
       {

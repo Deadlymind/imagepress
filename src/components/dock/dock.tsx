@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useRef, useState, useSyncExternalStore
 import { useImages } from "@/components/shell/use-images";
 import { t } from "@/i18n";
 import { runCommand, toast, useCommands } from "@/kit";
+import { ORDERS } from "@/lib/dock/order";
 import type { View } from "@/lib/dock/stage";
 import { recipes as shelf } from "@/lib/dock/stores";
 import { OUTPUT_EXT, OUTPUT_MIME, resolveOutputFormat } from "@/lib/image/formats";
@@ -107,6 +108,7 @@ function Workspace() {
     { id: "large", title: t("Large picture"), group: t("Images"), keys: "f", run: enlarge, when: current !== null, also: "full screen zoom" },
     { id: "remove", title: t("Remove this image"), group: t("Images"), keys: "delete", run: () => current && remove(current.id), when: current !== null },
     { id: "clear", title: t("Clear the list"), group: t("Images"), run: dock.clear, when: list.length > 0 },
+    ...ORDERS.map(({ order, label }) => ({ id: `sort-${order}`, title: t(label), group: t("Sort the list"), run: () => dock.sort(order), when: list.length > 1, also: "sort order" })),
     { id: "undo", title: t("Undo"), group: t("Edit"), keys: "mod+z", run: dock.undo, when: dock.canUndo },
     { id: "redo", title: t("Redo"), group: t("Edit"), keys: ["mod+shift+z", "mod+y"], run: dock.redo, when: dock.canRedo },
     { id: "apply", title: t("Apply settings"), group: t("Edit"), keys: "mod+enter", run: dock.apply, when: totals.stale > 0 },
@@ -181,7 +183,7 @@ function Workspace() {
                 Show the picture
               </button>
             )}
-            <Rows store={store} list={list} chosen={current.id} names={out.names} most={most} onSelect={choose} onDownload={out.downloadOne} onRemove={remove} />
+            <Rows store={store} list={list} chosen={current.id} names={out.names} most={most} onSort={dock.sort} onSelect={choose} onDownload={out.downloadOne} onRemove={remove} />
             {dock.onlySamples ? <p className="samples-note">These are samples. They leave as soon as you add your own images.</p> : null}
           </>
         ) : (

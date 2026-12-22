@@ -67,7 +67,16 @@ export function writeRecipes(recipes: readonly Recipe[]): string {
   return `${JSON.stringify({ app: "imagepress", version: 1, recipes: recipes.map(({ name, settings }) => ({ name, settings })) }, null, 2)}\n`;
 }
 
-const same = (a: Recipe, b: Recipe) => a.name === b.name && encodeKey(a.settings) === encodeKey(b.settings) && a.settings.pattern === b.settings.pattern;
+type Given = Recipe["settings"];
+/** Whether two sets of settings make the same files under the same names. */
+export const sameSettings = (a: Given, b: Given) => encodeKey(a) === encodeKey(b) && a.pattern === b.pattern;
+const same = (a: Recipe, b: Recipe) => a.name === b.name && sameSettings(a.settings, b.settings);
+
+/** Puts a deleted recipe back in its place among those of now. Without room, or when it is there, nothing changes. */
+export function restoreRecipe(own: readonly Recipe[], recipe: Recipe, at: number): readonly Recipe[] {
+  if (own.length >= MOST_RECIPES || own.some(({ id }) => id === recipe.id)) return own;
+  return [...own.slice(0, at), recipe, ...own.slice(at)];
+}
 
 /** Adds imported recipes to the own ones. Twins are left out; a taken name gets a number. `left` counts those without room. */
 export function mergeRecipes(own: readonly Recipe[], more: readonly Recipe[], makeId: () => string): { recipes: Recipe[]; added: number; left: number } {

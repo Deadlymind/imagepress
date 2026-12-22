@@ -6,10 +6,11 @@ import { sortFiles } from "@/lib/dock/sort-files";
 import { formatBytes, imageError } from "@/lib/format";
 import type { Contents } from "@/lib/image/contents";
 import { factsOf } from "@/lib/image/facts";
-import { ACCEPT_ATTR } from "@/lib/image/formats";
+import { ACCEPT_ATTR, FORMAT_LABEL } from "@/lib/image/formats";
 import { pressOnce } from "@/lib/image/press-once";
 import { displayName, loadSample, PHOTO_SMALL, SAMPLES } from "@/lib/image/samples";
 import { DEFAULT_SETTINGS } from "@/lib/image/settings";
+import type { SourceFormat } from "@/lib/image/types";
 import { useLocale } from "@/use-locale";
 import { useSeen } from "./use-seen";
 
@@ -18,6 +19,8 @@ interface Search {
   own: boolean;
   name: string;
   size: number;
+  format: SourceFormat;
+  /** Null for the formats whose notes are not read. */
   before: Contents | null;
   after: Contents | null;
   pressed: number;
@@ -54,7 +57,7 @@ export function Luggage() {
       if (mine !== turn.current) return;
       if (address.current) URL.revokeObjectURL(address.current);
       address.current = output.thumb && URL.createObjectURL(output.thumb);
-      setFound({ own, name: displayName(file), size: file.size, before: output.before, after: output.after, pressed: output.blob.size, picture: address.current });
+      setFound({ own, name: displayName(file), size: file.size, format: good[0].format, before: output.before, after: output.after, pressed: output.blob.size, picture: address.current });
     } catch (error) {
       if (mine !== turn.current || (error instanceof Error && error.message === "Cancelled")) return;
       setProblem(error instanceof Error ? error.message : "This image could not be processed.");
@@ -126,7 +129,7 @@ export function Luggage() {
             </p>
           </div>
           {found && !before.length ? (
-            <p className="manifest-none">This file says nothing about you: no camera, no place, no date.</p>
+            <p className="manifest-none">{found.before ? "This file says nothing about you: no camera, no place, no date." : t("Notes in {format} files are not read here. The pressed file carries none.", { format: FORMAT_LABEL[found.format] })}</p>
           ) : (
             <Notes before={before} after={after} busy={!found || reading !== null} />
           )}

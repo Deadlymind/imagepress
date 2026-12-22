@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { chooseWidths } from "./widths";
 import { pictureMarkup } from "./markup";
-import { applyRecipe, BUILT_IN, mergeRecipes, MOST_RECIPES, readRecipes, recipeOf, writeRecipes } from "./recipes";
+import { applyRecipe, BUILT_IN, mergeRecipes, MOST_RECIPES, readRecipes, recipeOf, restoreRecipe, sameSettings, writeRecipes } from "./recipes";
 import { cleanWidths, DEFAULT_SETTINGS, encodeKey, encodeSettingsOf, sanitizeSettings } from "./settings";
-import { addToTally, EMPTY_TALLY, readTally } from "./tally";
+import { addToTally, EMPTY_TALLY, joinTallies, readTally } from "./tally";
 
 describe("settings", () => {
   it("rebuilds valid settings from anything", () => {
@@ -91,6 +91,23 @@ describe("recipes", () => {
     expect(recipes).toHaveLength(MOST_RECIPES);
     expect({ added, left }).toEqual({ added: 1, left: 2 });
   });
+
+  it("puts a deleted recipe back in its place, beside what was saved since", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id) => recipeOf(id, id, DEFAULT_SETTINGS));
+    expect(restoreRecipe([b, c], a, 0)).toEqual([a, b, c]);
+    expect(restoreRecipe([a], c, 2)).toEqual([a, c]);
+    const there = [a, b];
+    expect(restoreRecipe(there, b, 0)).toBe(there);
+    const full = Array.from({ length: MOST_RECIPES }, (_, i) => recipeOf(`r${i}`, "Full", DEFAULT_SETTINGS));
+    expect(restoreRecipe(full, a, 0)).toBe(full);
+  });
+
+  it("tells whether the settings are still those of a recipe", () => {
+    const { settings } = recipeOf("a", "a", DEFAULT_SETTINGS);
+    expect(sameSettings({ ...DEFAULT_SETTINGS, live: !DEFAULT_SETTINGS.live }, settings)).toBe(true);
+    expect(sameSettings({ ...DEFAULT_SETTINGS, pattern: "{number}" }, settings)).toBe(false);
+    expect(sameSettings({ ...DEFAULT_SETTINGS, format: "png" }, settings)).toBe(false);
+  });
 });
 
 describe("responsive sets", () => {
@@ -124,6 +141,14 @@ describe("the tally", () => {
     const two = addToTally(one, [{ before: 500, after: 600 }], "2026-04-01");
     expect(two).toEqual({ images: 2, before: 1500, after: 900, since: "2026-03-07" });
     expect(addToTally(two, [], "2026-05-01")).toBe(two);
+  });
+
+  it("takes back a reset without losing what was counted since", () => {
+    const old = { images: 4, before: 4000, after: 1000, since: "2026-03-07" };
+    const since = { images: 1, before: 500, after: 400, since: "2026-05-01" };
+    expect(joinTallies(old, since)).toEqual({ images: 5, before: 4500, after: 1400, since: "2026-03-07" });
+    expect(joinTallies(old, EMPTY_TALLY)).toEqual(old);
+    expect(joinTallies(EMPTY_TALLY, since)).toBe(since);
   });
 
   it("does not trust its storage", () => {

@@ -20,6 +20,12 @@ export function readTally(raw: unknown): Tally {
   return images ? { images, before: count(t.before), after: count(t.after), since: typeof t.since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.since) ? t.since : null } : EMPTY_TALLY;
 }
 
+/** Two counts as one, the older first: for whoever wants the counter back after setting it to zero. */
+export function joinTallies(older: Tally, newer: Tally): Tally {
+  if (!older.images) return newer;
+  return { images: older.images + newer.images, before: older.before + newer.before, after: older.after + newer.after, since: older.since };
+}
+
 export function addToTally(tally: Tally, saved: readonly { before: number; after: number }[], day: string): Tally {
   if (!saved.length) return tally;
   let { before, after } = tally;

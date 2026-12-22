@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { type Facts, inOrder, type Order } from "./order";
 import { marks } from "./ruler";
 import { MAX_FILE_BYTES, sortFiles } from "./sort-files";
 import { automaticView, cutAt, placeOf, zoomOf } from "./stage";
@@ -23,6 +24,28 @@ describe("files that arrive", () => {
     const sorted = sortFiles([file("a.jpg"), file("b.jpg"), file("b.jpg")], [file("a.jpg")]);
     expect(sorted.good.map((one) => one.file.name)).toEqual(["b.jpg"]);
     expect(sorted.twins).toBe(2);
+  });
+});
+
+describe("the order of the list", () => {
+  const facts: Record<string, Facts> = {
+    a: { name: "tile 10.png", before: 900, after: 300 },
+    b: { name: "Tile 9.png", before: 100, after: 90 },
+    c: { name: "awning.png", before: 400, after: 90 },
+  };
+  const list = Object.keys(facts).map((id) => ({ id }));
+  const sorted = (order: Order) => inOrder(list, order, ({ id }) => facts[id]).map(({ id }) => id).join("");
+
+  it("goes by name as people count, by weight, or by what is left to do", () => {
+    expect(sorted("name")).toBe("cba");
+    // Equals stay as they were.
+    expect(sorted("heavy")).toBe("abc");
+    expect(sorted("little")).toBe("bac");
+  });
+
+  it("gives back the same list when nothing moves, so there is nothing to undo", () => {
+    expect(inOrder(list, "heavy", ({ id }) => facts[id])).toBe(list);
+    expect(inOrder([{ id: "gone" }], "little", () => ({ name: "", before: 0, after: 0 }))).toEqual([{ id: "gone" }]);
   });
 });
 
@@ -80,7 +103,7 @@ describe("the scale", () => {
       { size: 800, row: row({ status: "stopped", result: result(50), stale: true }) },
       { size: 1600, row: row({ status: "failed", result: result(60), stale: true }) },
     ];
-    expect(totalsOf(rows)).toEqual({ images: 5, done: 1, working: 1, failed: 2, stopped: 1, stale: 1, before: 2700, after: 340 });
+    expect(totalsOf(rows)).toEqual({ images: 5, done: 1, working: 1, failed: 2, stopped: 1, stale: 1, weighed: 4, before: 2700, after: 340 });
     expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true, true]);
   });
 });

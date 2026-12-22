@@ -52,15 +52,23 @@ export interface Verdict {
 }
 
 /** What the scale says about the batch. An empty scale tells what was taken off so far. */
-export function verdictOf({ images, done, working, before, after }: Totals, saved: Tally, lang = locale()): Verdict {
+export function verdictOf({ images, done, working, weighed, before, after }: Totals, saved: Tally, lang = locale()): Verdict {
   if (!images) return { figure: formatBytes(Math.max(0, saved.before - saved.after), lang), headline: saved.images ? tallyText(saved, lang) : t("Nothing on the scale yet"), detail: "" };
   const figure = formatBytes(after, lang);
   if (working) return { figure, headline: plural(images, "{done} of {count} complete", "{done} of {count} images complete", { done }), detail: t("{size} before", { size: formatBytes(before, lang) }) };
   if (!before) return { figure, headline: t("Nothing to save yet"), detail: "" };
   const percent = percentSaved(before, after);
+  const alone = weighed === 1;
+  const lighter = { percent: formatPercent(percent, lang) };
+  const larger = { percent: Math.max(1, -percent) };
   return {
     figure,
-    headline: percent > 0 ? t("{percent} lighter than the originals", { percent: formatPercent(percent, lang) }) : after > before ? t("{percent}% larger than the originals", { percent: Math.max(1, -percent) }) : t("As heavy as the originals"),
+    headline:
+      percent > 0
+        ? alone ? t("{percent} lighter than the original", lighter) : t("{percent} lighter than the originals", lighter)
+        : after > before
+          ? alone ? t("{percent}% larger than the original", larger) : t("{percent}% larger than the originals", larger)
+          : alone ? t("As heavy as the original") : t("As heavy as the originals"),
     detail: after < before ? t("{size} before, {saved} taken off", { size: formatBytes(before, lang), saved: formatBytes(before - after, lang) }) : t("{size} before", { size: formatBytes(before, lang) }),
   };
 }

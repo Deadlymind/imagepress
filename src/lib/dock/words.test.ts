@@ -5,7 +5,7 @@ import { readArrival, withoutWish } from "./arrival";
 import type { Totals } from "./totals";
 import { listOf, recipeText, tallyText, verdictOf } from "./words";
 
-const batch = (change: Partial<Totals>): Totals => ({ images: 3, done: 3, working: 0, failed: 0, stopped: 0, stale: 0, before: 2_000_000, after: 500_000, ...change });
+const batch = (change: Partial<Totals>): Totals => ({ images: 3, done: 3, working: 0, failed: 0, stopped: 0, stale: 0, weighed: 3, before: 2_000_000, after: 500_000, ...change });
 const nothing = { images: 0, before: 0, after: 0, since: null };
 
 describe("what the dock says", () => {
@@ -27,6 +27,11 @@ describe("what the dock says", () => {
     // Heavier by a hair is never called 0% larger.
     expect(verdictOf(batch({ after: 2_000_100 }), nothing).headline).toBe("1% larger than the originals");
     expect(verdictOf(batch({ done: 0, failed: 3, before: 0, after: 0 }), nothing).headline).toBe("Nothing to save yet");
+  });
+
+  it("knows that a single image has a single original", () => {
+    const alone = (after: number) => verdictOf(batch({ weighed: 1, after }), nothing).headline;
+    expect([500_000, 2_000_000, 2_200_000].map(alone)).toEqual(["75% lighter than the original", "As heavy as the original", "10% larger than the original"]);
   });
 
   it("shows on an empty scale what was taken off so far", () => {

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { samples } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const slider = (page: Page) => page.getByRole("slider", { name: "Quality of the photo" });
@@ -132,6 +133,9 @@ test("the home page works out its figures on the spot", async ({ page }) => {
   await expect(notes.getByRole("row", { name: /Serial number/ })).toContainText("PS9-004417");
   await page.waitForTimeout(300);
   await shoot(page, "home-luggage");
+  // Nobody looks into a drawing for notes, so nothing is said about them either.
+  await page.getByLabel("Check a photo of yours").setInputFiles(samples.svg());
+  await expect(page.locator(".manifest-none")).toHaveText("Notes in SVG files are not read here. The pressed file carries none.", { timeout: 30_000 });
 
   await page.locator(".spread").scrollIntoViewIfNeeded();
   await expect(page.locator(".markup code")).toContainText("fjord-cabins-480w.webp 480w", { timeout: 60_000 });
@@ -194,6 +198,8 @@ test.describe("the dock", () => {
     test.setTimeout(150_000);
     await page.goto("/compress/?sample=photo");
     await pressed(page, 1);
+    // One image has one original.
+    await expect(page.locator(".dock-bed")).toContainText(/lighter than the original(?!s)/);
     const kept = await total(page);
     await page.getByRole("radio", { name: "Set the quality" }).check();
     await page.getByRole("textbox", { name: "Quality", exact: true }).fill("25");

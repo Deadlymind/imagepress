@@ -4,6 +4,7 @@ import { plural, t } from "@/i18n";
 import { type How, toast, useDraft, useHistory } from "@/kit";
 import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
 import { leaveDock, leftDock } from "@/lib/dock/memory";
+import { inOrder, type Order } from "@/lib/dock/order";
 import { BATCH, BATCH_VERSION, type KeptBatch } from "@/lib/dock/saved";
 import { keepFiles, MOST_KEPT, readFile } from "@/lib/dock/shelf";
 import { sortFiles } from "@/lib/dock/sort-files";
@@ -178,6 +179,21 @@ export function useDock() {
     toast.info(plural(gone.length, "{count} image taken off", "{count} images taken off"), { id: "cleared", action: { label: "Undo", onClick: () => putBack(gone) } });
   }, [putBack, set]);
 
+  /** Puts the list in order once. New images still come in at the end. */
+  const sort = useCallback(
+    (order: Order) => {
+      set((doc) => {
+        const next = inOrder(doc.list, order, ({ id }) => {
+          const file = store.source(id)?.file;
+          const size = file?.size ?? 0;
+          return { name: file ? displayName(file) : "", before: size, after: store.row(id).result?.output.blob.size ?? size };
+        });
+        return next === doc.list ? doc : { ...doc, list: next };
+      });
+    },
+    [set, store],
+  );
+
   // --- Settings -----------------------------------------------------------------------------
   /** Changes settings by hand, which leaves the recipe. Give drags and typing a label, so that they undo in one step. */
   const change = useCallback(
@@ -332,6 +348,7 @@ export function useDock() {
     addSamples,
     remove,
     clear,
+    sort,
     change,
     replace,
     setOwn,

@@ -1,5 +1,5 @@
 "use client";
-import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useId, useState } from "react";
 import { t } from "@/i18n";
 
 // Arabic, Persian, Devanagari and Bengali keyboards can enter native decimal digits.
@@ -184,10 +184,10 @@ export function DraftField({ label, value, read, onCommit, ...rest }: { label: s
   );
 }
 
-export function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children, ref }: { title: string; children: ReactNode; ref?: Ref<HTMLElement> }) {
   const id = useId();
   return (
-    <section className="group" aria-labelledby={id}>
+    <section ref={ref} className="group" aria-labelledby={id}>
       <h3 id={id} className="group-title">
         {title}
       </h3>

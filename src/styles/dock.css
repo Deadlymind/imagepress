@@ -6,10 +6,8 @@ body:has(.dock) {
   --page: 100vw;
   /* The scale measures itself and sets this again. */
   --bed: 134px;
-}
-/* Messages lie above the scale, not on its words. */
-body:has(.dock) .k-toasts {
-  inset-block-end: calc(var(--bed) + 12px);
+  /* Messages lie above the scale, not on its words. */
+  --k-toast-bottom: calc(var(--bed) + 12px);
 }
 .dock {
   /* The open slot between the plate and the picture. */
@@ -125,6 +123,36 @@ body:has(.dock) .k-toasts {
   font-size: 14px;
   line-height: 1;
   color: var(--muted);
+}
+/* Quiet, and where the browser can do that, only as wide as its one word. */
+.sorter {
+  grid-column: 3 / -1;
+  justify-self: end;
+  width: 8em;
+  height: 36px;
+  margin-block: -6px;
+  margin-inline-end: -4px;
+  padding-inline: 8px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sorter:hover {
+  background: var(--sheet);
+}
+@supports (field-sizing: content) {
+  .sorter {
+    width: auto;
+    field-sizing: content;
+  }
+}
+@media (pointer: coarse) {
+  .sorter {
+    height: 44px;
+    margin-block: -10px;
+  }
 }
 .ruler span {
   position: absolute;
@@ -333,6 +361,9 @@ body:has(.dock) .k-toasts {
   }
   .rows-head {
     display: flex;
+  }
+  .sorter {
+    margin-inline-start: auto;
   }
   .ruler {
     display: none;
@@ -557,7 +588,9 @@ body:has(.dock) .k-toasts {
 @media (max-width: 640px) {
   body:has(.dock-side:popover-open) .k-toasts {
     inset-inline-end: 0;
-    inset-block-end: calc(var(--sheet-height) + 12px);
+  }
+  body:has(.dock-side:popover-open) {
+    --k-toast-bottom: calc(var(--sheet-height) + 12px);
   }
   body:has(.dock) {
     --sheet-height: min(62dvh, 600px);

@@ -97,7 +97,17 @@ test("has everything as it was after a look at another page", async ({ page }) =
   // Nothing was pressed again for that.
   await page.waitForTimeout(500);
   expect(workers).toBe(0);
+  // Whoever wants to be asked first is still asked first afterwards.
+  await page.getByRole("switch", { name: "Live update" }).uncheck();
   await page.getByRole("radio", { name: "JPEG" }).check();
+  await expect(rows(page).first()).toContainText("Old settings");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
+  await page.waitForURL("**/faq/");
+  await page.goBack();
+  await expect(rows(page).first()).toContainText("Old settings");
+  await page.waitForTimeout(500);
+  expect(workers).toBe(0);
+  await page.getByRole("button", { name: "Apply settings" }).click();
   await expect(rows(page).first()).toContainText("PNG to JPEG", { timeout: 30_000 });
   await page.waitForTimeout(600);
   await page.reload();
@@ -394,11 +404,19 @@ test("keeps settings under a name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("radio", { name: "JPEG" }).check();
   await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Save as a recipe" }).click();
+  const keep = page.getByRole("button", { name: "Save as a recipe" });
+  await keep.click();
+  await expect(page.getByRole("textbox", { name: "Name of the recipe" })).toBeFocused();
+  // Escape takes the form away, and the keyboard goes on where it was.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Name of the recipe" })).toHaveCount(0);
+  await expect(keep).toBeFocused();
+  await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Name of the recipe" }).fill("  Shop   tiles ");
   await page.keyboard.press("Enter");
   const own = page.getByRole("button", { name: "Shop tiles" });
   await expect(own).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Rename" })).toBeFocused();
   await page.getByRole("button", { name: "Web", exact: true }).click();
   await page.reload();
   await own.click();
@@ -420,6 +438,29 @@ test("keeps settings under a name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveCount(0);
   await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("puts the list in order, as a step that can be taken back", async ({ page }) => {
+  await page.goto("/compress/");
+  await pressed(page, 3);
+  const sort = page.getByRole("combobox", { name: "Sort the list" });
+  const came = ["fjord-cabins.jpg", "tide-table.png", "shoal-poster.svg"];
+  expect(await names(page)).toEqual(came);
+  await sort.selectOption({ label: "By name" });
+  await expect.poll(() => names(page)).toEqual(["fjord-cabins.jpg", "shoal-poster.svg", "tide-table.png"]);
+  // It is a deed and not a state, and nothing goes on the press again for it.
+  await expect(sort).toHaveValue("");
+  await expect(page.locator('.row[data-status="done"]')).toHaveCount(3);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => names(page)).toEqual(came);
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "Search or run a command" }).fill("least");
+  await page.keyboard.press("Enter");
+  const left = () => rows(page).evaluateAll((all) => all.map((row) => Number(row.querySelector<HTMLElement>(".bar-after")?.style.getPropertyValue("--share")) / Number(row.querySelector<HTMLElement>(".bar-before")?.style.getPropertyValue("--share"))));
+  await expect.poll(async () => (await left()).every((share, index, all) => !index || share <= all[index - 1])).toBe(true);
+  await sort.selectOption({ label: "Heaviest first" });
+  await expect.poll(async () => (await weightsOf(page, ".bar-after")).every((weight, index, all) => !index || weight <= all[index - 1])).toBe(true);
 });
 
 test("shows the picture large, with the list below it", async ({ page }) => {

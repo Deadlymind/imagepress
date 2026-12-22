@@ -49,7 +49,7 @@ export function Contest() {
       await Promise.all(
         taking(writes).map(async (format) => {
           try {
-            const settings = { ...DEFAULT_SETTINGS, format, mode: "look" as const, resize: { ...DEFAULT_SETTINGS.resize, mode: "max" as const, maxWidth: 1200, maxHeight: null } };
+            const settings = { ...DEFAULT_SETTINGS, format, mode: "look" as const, resize: { ...DEFAULT_SETTINGS.resize, mode: "max" as const, maxWidth: 1200, maxHeight: null, upscale: known.source === "svg" } };
             const output = await pressOnce(file, known.source, settings, (progress) => lane(format, { state: "working", progress }));
             lane(format, { state: "done", output });
           } catch {
@@ -83,7 +83,7 @@ export function Contest() {
         </h2>
         <div className="contest-grid">
           <div className="contest-side">
-            <p className="lead">Your browser has just written each one in every format it knows, 1200 pixels wide and pressed as far as it still looks the same. The bars are to scale.</p>
+            <p className="lead">Your browser writes each one in every format it knows, 1200 pixels wide and pressed as far as it still looks the same. The bars are to scale.</p>
             <fieldset className="contest-pictures">
               <legend className="plain">Picture</legend>
               {PICTURES.map(({ id, label, small }) => (

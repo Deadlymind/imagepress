@@ -28,7 +28,10 @@ function hear(event: PoolEvent): void {
 
 export async function pressOnce(file: File, sourceFormat: SourceFormat, settings: EncodeSettings, progress?: (progress: number) => void): Promise<ProcessOutput> {
   pool ??= detectEncoderSupport().then((support) => new EncoderPool(support, hear));
-  const encoder = await pool;
+  const opening = pool;
+  const encoder = await opening;
+  // The page was left in the meantime.
+  if (pool !== opening) throw new Error("Cancelled");
   count += 1;
   const id = `once-${count}`;
   return new Promise((done, fail) => {

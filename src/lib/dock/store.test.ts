@@ -147,6 +147,36 @@ describe("the dock", () => {
     expect(jobs).toHaveLength(3);
   });
 
+  it("starts nothing again that was finished, failed or stopped when it closed", async () => {
+    const { store, jobs, finish, hear } = dock();
+    const list = ["old.jpg", "failed.jpg", "stopped.jpg", "busy.jpg"].map((name) => ({ id: store.take(file(name)) }));
+    store.want(list, at(80), true);
+    await settle();
+    finish(jobs[0]);
+    hear({ type: "error", id: list[1].id, message: "No." });
+    hear({ type: "cancelled", id: list[2].id });
+    hear({ type: "start", id: list[3].id });
+    store.want(list, at(40), true);
+    store.close();
+    store.want(list, at(40), true);
+    await settle();
+    expect(list.map(({ id }) => store.row(id).status)).toEqual(["done", "failed", "stopped", "waiting"]);
+    expect(store.row(list[0].id).stale).toBe(true);
+    expect(store.row(list[1].id).error).toBe("No.");
+    // Only the one that was cut short goes back on the press.
+    expect(jobs.slice(4)).toMatchObject([{ id: list[3].id, settings: { quality: 40 } }]);
+  });
+
+  it("marks what was on the press while the settings changed", async () => {
+    const { store, jobs, finish } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }];
+    store.want(list, at(80), true);
+    await settle();
+    store.want(list, at(40), true);
+    finish(jobs[0]);
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: true });
+  });
+
   it("does not start an image that left before the encoder was ready", async () => {
     const { store, jobs, cancelled } = dock();
     const list = [{ id: store.take(file("a.jpg")) }];

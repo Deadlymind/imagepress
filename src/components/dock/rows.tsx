@@ -5,6 +5,7 @@ import { rtl, t } from "@/i18n";
 import { formatBytes, formatMark, formatPercent, imageError, percentSaved } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
 import { displayName } from "@/lib/image/samples";
+import { type Order, ORDERS } from "@/lib/dock/order";
 import { marks } from "@/lib/dock/ruler";
 import type { DockItem, DockStore } from "@/lib/dock/store";
 import { canSave } from "@/lib/dock/totals";
@@ -178,10 +179,11 @@ interface RowsProps extends RowActions {
   chosen: string | null;
   names: ReadonlyMap<string, string>;
   most: number;
+  onSort: (order: Order) => void;
 }
 
 /** The batch: every image with its old and its new weight on one scale. */
-export function Rows({ store, list, chosen, names, most, onSelect, onDownload, onRemove }: RowsProps) {
+export function Rows({ store, list, chosen, names, most, onSort, onSelect, onDownload, onRemove }: RowsProps) {
   const lang = useLocale();
   // The focus goes on to the row that moves up, so the keyboard does not start over at the top of the page.
   const remove = useCallback(
@@ -206,6 +208,19 @@ export function Rows({ store, list, chosen, names, most, onSelect, onDownload, o
             </span>
           ))}
         </div>
+        {/* Choosing an order is something to do, not a state, so it always says the same. */}
+        {list.length > 1 ? (
+          <select className="sorter" aria-label={t("Sort the list")} value="" onChange={(event) => onSort(event.target.value as Order)}>
+            <option value="" disabled hidden>
+              Sort
+            </option>
+            {ORDERS.map(({ order, label }) => (
+              <option key={order} value={order}>
+                {label}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </header>
       <ul className="rows-list" aria-label={t("Images")} onKeyDown={byArrows}>
         {list.map((item) => (

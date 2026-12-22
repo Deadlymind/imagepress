@@ -169,7 +169,9 @@ export class DockStore {
         const [oldest] = entry.results.splice(0, 1);
         this.forget(entry, [oldest.output.blob, oldest.output.thumb]);
       }
-      this.set(event.id, { status: "done", progress: 1, result, stale: false, error: undefined });
+      // Without live update the settings may have moved on since it was put on the press.
+      const stale = this.wished !== null && encodeKey(encodeSettingsOf(this.wished, entry.own)) !== event.key;
+      this.set(event.id, { status: "done", progress: 1, result, stale, error: undefined });
     }
   };
 
@@ -291,8 +293,11 @@ export class DockStore {
     this.pool = null;
     for (const entry of this.entries.values()) {
       this.forget(entry, [...entry.urls.keys()]);
+      const { status, result } = entry.row;
+      if (status !== "waiting" && status !== "working") continue;
+      // What was cut short starts again. The rest stays as it is, also what was stopped or waits for a word.
       entry.key = "";
-      entry.row = entry.results.length ? entry.row : FRESH;
+      entry.row = { ...FRESH, result, stale: result !== null };
     }
     this.onDock = new Set();
   }

@@ -9,7 +9,7 @@ import { colorsForQuality } from "@/lib/image/encode";
 import { supportedFormat } from "@/lib/image/formats";
 import { TOKENS, unknownTokens } from "@/lib/image/naming";
 import { cleanWidths, DEFAULT_SETTINGS, LIMITS, LOOKS } from "@/lib/image/settings";
-import { EMPTY_TALLY } from "@/lib/image/tally";
+import { EMPTY_TALLY, joinTallies } from "@/lib/image/tally";
 import type { CompressionMode, FitMode, FormatChoice, LookLevel, ResizeMode, ResizeSettings, Settings as AllSettings, WidthSettings } from "@/lib/image/types";
 import { useStored } from "@/lib/stored";
 import { useLocale } from "@/use-locale";
@@ -284,7 +284,7 @@ function Behaviour({ dock }: { dock: Dock }) {
             className="text-btn"
             onClick={() => {
               tally.set(EMPTY_TALLY);
-              toast.info("The counter is at zero", { id: "counter", action: { label: "Undo", onClick: () => tally.set(saved) } });
+              toast.info("The counter is at zero", { id: "counter", action: { label: "Undo", onClick: () => tally.set(joinTallies(saved, tally.get())) } });
             }}
           >
             Set the counter to zero
