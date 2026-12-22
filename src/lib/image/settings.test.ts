@@ -4,6 +4,7 @@ import { pictureMarkup } from "./markup";
 import { applyRecipe, BUILT_IN, mergeRecipes, MOST_RECIPES, readRecipes, recipeOf, restoreRecipe, sameSettings, writeRecipes } from "./recipes";
 import { cleanWidths, DEFAULT_SETTINGS, encodeKey, encodeSettingsOf, sanitizeSettings } from "./settings";
 import { addToTally, EMPTY_TALLY, joinTallies, readTally } from "./tally";
+import type { Settings } from "./types";
 
 describe("settings", () => {
   it("rebuilds valid settings from anything", () => {
@@ -104,7 +105,9 @@ describe("recipes", () => {
 
   it("tells whether the settings are still those of a recipe", () => {
     const { settings } = recipeOf("a", "a", DEFAULT_SETTINGS);
-    expect(sameSettings({ ...DEFAULT_SETTINGS, live: !DEFAULT_SETTINGS.live }, settings)).toBe(true);
+    // How the app behaves is no part of a recipe.
+    const behaving: Settings = { ...DEFAULT_SETTINGS, live: !DEFAULT_SETTINGS.live };
+    expect(sameSettings(behaving, settings)).toBe(true);
     expect(sameSettings({ ...DEFAULT_SETTINGS, pattern: "{number}" }, settings)).toBe(false);
     expect(sameSettings({ ...DEFAULT_SETTINGS, format: "png" }, settings)).toBe(false);
   });
