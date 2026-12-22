@@ -1,5 +1,5 @@
 "use client";
-import { ChevronsLeftRight, ChevronUp } from "lucide-react";
+import { ChevronsLeftRight, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { formatBytes, formatPercent, imageError } from "@/lib/format";
@@ -63,6 +63,9 @@ interface SlitProps {
   resize: ResizeSettings;
   view: View | null;
   onView: (view: View) => void;
+  /** It takes all the room there is, and the list begins below it. */
+  large: boolean;
+  onLarge: () => void;
   /** The line was moved before, so its grip does not have to say what it is for. */
   moved: boolean;
   onMoved: () => void;
@@ -70,7 +73,7 @@ interface SlitProps {
 }
 
 /** The picture under the press: the original on the left of the line, the pressed one on the right, and the grip of the press on it. */
-export function Slit({ store, item, resize, view, onView, moved, onMoved, onClose }: SlitProps) {
+export function Slit({ store, item, resize, view, onView, large, onLarge, moved, onMoved, onClose }: SlitProps) {
   const lang = useLocale();
   const row = useSyncExternalStore(store.subscribe, () => store.row(item.id));
   const frame = useRef<HTMLDivElement>(null);
@@ -167,6 +170,11 @@ export function Slit({ store, item, resize, view, onView, moved, onMoved, onClos
     move(by);
   };
 
+  const see = (next: View) => {
+    onView(next);
+    setPan(middle);
+  };
+
   const box = placed ? { width: placed.width, height: placed.height, transform: `translate(${placed.left}px, ${placed.top}px)` } : undefined;
   const percent = Math.round(split * 100);
   return (
@@ -250,20 +258,22 @@ export function Slit({ store, item, resize, view, onView, moved, onMoved, onClos
         </p>
         <div className="views" role="group" aria-label={t("Size of the picture on screen")}>
           {VIEWS.map((one) => (
-            <button
-              key={one.view}
-              type="button"
-              aria-pressed={placed !== null && shown === one.view}
-              disabled={!placed}
-              onClick={() => {
-                onView(one.view);
-                setPan(middle);
-              }}
-            >
+            <button key={one.view} type="button" aria-pressed={placed !== null && shown === one.view} disabled={!placed} onClick={() => see(one.view)}>
               {one.label}
             </button>
           ))}
         </div>
+        {/* The same choice where there is no room for four buttons. */}
+        <select className="views-few" aria-label={t("Size of the picture on screen")} value={shown} disabled={!placed} onChange={(event) => see(event.target.value as View)}>
+          {VIEWS.map((one) => (
+            <option key={one.view} value={one.view}>
+              {one.label}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="icon-btn" aria-label={t("Large picture")} title={t("Large picture")} aria-pressed={large} onClick={onLarge}>
+          {large ? <Minimize2 size={18} strokeWidth={1.9} aria-hidden="true" /> : <Maximize2 size={18} strokeWidth={1.9} aria-hidden="true" />}
+        </button>
         <button type="button" className="icon-btn" aria-label={t("Hide the picture")} title={t("Hide the picture")} onClick={onClose}>
           <ChevronUp size={20} strokeWidth={1.9} aria-hidden="true" />
         </button>

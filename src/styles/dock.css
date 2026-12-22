@@ -15,8 +15,10 @@ body:has(.dock) .k-toasts {
   /* The open slot between the plate and the picture. */
   --slot: 16px;
   --head: calc(68px + var(--slot));
-  /* The picture takes what is left above three rows of the list. */
-  --stage: clamp(190px, 100svh - 624px, 42svh);
+  /* The picture takes what is left above three rows of the list. The frame is all that stays on screen around the two. */
+  --frame: 340px;
+  --list: 284px;
+  --stage: clamp(190px, 100svh - var(--frame) - var(--list), var(--most, 42svh));
   --cover: calc(var(--head) + var(--stage) + 58px);
   display: grid;
   grid-template:
@@ -24,6 +26,20 @@ body:has(.dock) .k-toasts {
     "main side" minmax(0, 1fr)
     "bed bed" auto / minmax(0, 1fr) 396px;
   min-height: calc(100svh - var(--beam));
+}
+
+/* One image needs one row only. */
+.dock:has(.rows-list > .row:only-child) {
+  --list: 190px;
+  --most: 60svh;
+}
+/* The large picture takes all the room between the plate and the scale. The list begins below. */
+.dock[data-large] {
+  --stage: max(190px, 100svh - var(--beam) - var(--head) - var(--title, 0px) - var(--bed) - 58px);
+  --cover: var(--head);
+}
+.dock[data-large] .slit-room {
+  position: static;
 }
 
 .dock-head {
@@ -615,6 +631,7 @@ body:has(.dock) .k-toasts {
   }
   .dock-bed .bed-doors {
     grid-column: 1 / -1;
+    flex-wrap: nowrap;
   }
   .dock-bed .bed-stop {
     flex: 1;
@@ -636,7 +653,7 @@ body:has(.dock) .k-toasts {
     When the words on the red button need the room, this one gives way: its own word falls to a second
     line, out of sight, and the sign stays. Screen readers still hear the word.
   */
-  .dock-bed .bed-settings {
+  .dock-bed .bed-doors .bed-settings {
     flex: 0 100000 auto;
     flex-wrap: wrap;
     align-content: flex-start;
@@ -678,6 +695,9 @@ body:has(.dock) .k-toasts {
 @media (max-height: 800px) and (min-width: 641px) {
   body:has(.dock) {
     --bed: 104px;
+  }
+  .dock {
+    --frame: 310px;
   }
   .dock-bed .bed-row {
     padding-block: 10px 12px;

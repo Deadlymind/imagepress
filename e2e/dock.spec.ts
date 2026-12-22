@@ -329,6 +329,33 @@ test("keeps settings under a name", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Shelf tiles" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("shows the picture large, with the list below it", async ({ page }) => {
+  await page.goto("/compress/");
+  await pressed(page, 3);
+  const height = () => page.locator(".slit-stage").evaluate((element) => element.clientHeight);
+  const before = await height();
+  const large = page.getByRole("button", { name: "Large picture" });
+  await large.click();
+  await expect(large).toHaveAttribute("aria-pressed", "true");
+  expect(await height()).toBeGreaterThan(before * 1.8);
+  // It ends exactly where the scale begins.
+  const [tools, bed] = [await page.locator(".slit-tools").boundingBox(), await page.locator(".dock-bed").boundingBox()];
+  expect(Math.abs((tools?.y ?? 0) + (tools?.height ?? 0) - (bed?.y ?? 0))).toBeLessThan(2);
+  await settle(page, 300);
+  await shoot(page, "dock-large");
+  await page.keyboard.press("j");
+  await expect(page.locator(".slit-name")).toHaveText("tide-table.png");
+  await expect(large).toHaveAttribute("aria-pressed", "true");
+  // Whoever chooses from the list gets it back beside the picture.
+  await rows(page).first().locator(".row-main").click();
+  await expect(large).toHaveAttribute("aria-pressed", "false");
+  expect(await height()).toBe(before);
+  await page.keyboard.press("f");
+  await expect(large).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("f");
+  await expect(large).toHaveAttribute("aria-pressed", "false");
+});
+
 test("remembers how far down each page of the settings was", async ({ page }) => {
   await open(page);
   const settings = page.locator(".side-scroll");

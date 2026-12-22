@@ -129,7 +129,7 @@
 .slit-tools {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 4px;
   min-height: 50px;
   padding-inline: var(--side) 20px;
 }
@@ -143,6 +143,7 @@
 }
 .views {
   display: flex;
+  margin-inline: 12px;
 }
 .views button {
   min-height: 36px;
@@ -163,6 +164,17 @@
 .views [aria-pressed="true"] {
   background: var(--steel-deep);
   color: var(--on-steel);
+}
+.views-few {
+  display: none;
+  height: 44px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--steel-deep);
+  color: var(--on-steel);
+  font-size: 15px;
+  font-weight: 600;
 }
 .slit-open {
   position: sticky;
@@ -198,15 +210,17 @@
     right: var(--side);
   }
   .slit-tools {
-    gap: 8px;
-    padding-inline: var(--side) 8px;
+    gap: 2px;
+    padding-inline: var(--side) 6px;
   }
   .slit-name {
+    padding-inline-end: 10px;
     font-size: 15px;
   }
-  .views button {
-    min-height: 44px;
-    padding-inline: 9px;
-    font-size: 14px;
+  .views {
+    display: none;
+  }
+  .views-few {
+    display: block;
   }
 }

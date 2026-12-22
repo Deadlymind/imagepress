@@ -26,6 +26,10 @@ test.describe("the press on the home page", () => {
     await expect(page.locator(".bed-facts")).toContainText(/similarity 9[89]\.\d of 100/);
     await settle(page, 500);
     await shoot(page, "press-found");
+    // The picture for the README.
+    await page.setViewportSize(sizes.desktop);
+    await settle(page, 500);
+    await shoot(page, "press-rest");
     expect(problems).toEqual([]);
   });
 

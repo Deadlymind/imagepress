@@ -64,6 +64,8 @@ function Workspace() {
   const [today] = useState(() => dayOf(new Date()));
   const [view, setView] = useState<View | null>(null);
   const [showing, setShowing] = useState(true);
+  /** The picture takes all the room between the plate and the scale. */
+  const [large, setLarge] = useState(false);
   /** Whether the line on the picture was moved before. Then its grip needs no words any more. */
   const [moved, setMoved] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
@@ -72,16 +74,25 @@ function Workspace() {
   const paste = useCallback(() => {
     void readClipboard().then((files) => (files ? add(files, "pasted") : undefined));
   }, [add]);
+  // Whoever goes back to the list wants to see it next to the picture.
   const choose = useCallback(
     (id: string) => {
       select(id);
       setShowing(true);
+      setLarge(false);
     },
     [select],
   );
   const step = (by: number) => {
     const next = list[list.findIndex((item) => item.id === current?.id) + by];
-    if (next) choose(next.id);
+    if (!next) return;
+    select(next.id);
+    setShowing(true);
+  };
+  const enlarge = () => {
+    if (!large || !showing) scrollTo(0, 0);
+    setLarge(!large || !showing);
+    setShowing(true);
   };
 
   const { totals } = out;
@@ -93,6 +104,7 @@ function Workspace() {
     { id: "samples", title: t("Try with sample images"), group: t("Images"), run: () => void dock.addSamples() },
     { id: "next", title: t("Next image"), group: t("Images"), keys: "j", run: () => step(1), when: list.length > 1 },
     { id: "previous", title: t("Previous image"), group: t("Images"), keys: "k", run: () => step(-1), when: list.length > 1 },
+    { id: "large", title: t("Large picture"), group: t("Images"), keys: "f", run: enlarge, when: current !== null, also: "full screen zoom" },
     { id: "remove", title: t("Remove this image"), group: t("Images"), keys: "delete", run: () => current && remove(current.id), when: current !== null },
     { id: "clear", title: t("Clear the list"), group: t("Images"), run: dock.clear, when: list.length > 0 },
     { id: "undo", title: t("Undo"), group: t("Edit"), keys: "mod+z", run: dock.undo, when: dock.canUndo },
@@ -121,7 +133,7 @@ function Workspace() {
   const like = parcel && current ? { name: parcel.name, type: OUTPUT_MIME[store.row(current.id).result?.output.format ?? "jpeg"] } : null;
 
   return (
-    <div className="dock" data-empty={(!opening && !list.length) || undefined}>
+    <div className="dock" data-empty={(!opening && !list.length) || undefined} data-large={(large && showing && current !== null) || undefined}>
       {images.field}
       <header className="dock-head on-steel" data-pressing={busy || undefined}>
         <span className="dock-rams" aria-hidden="true">
@@ -162,7 +174,7 @@ function Workspace() {
         ) : current ? (
           <>
             {showing ? (
-              <Slit key={current.id} store={store} item={current} resize={settings.resize} view={view} onView={setView} moved={moved} onMoved={() => setMoved(true)} onClose={() => setShowing(false)} />
+              <Slit key={current.id} store={store} item={current} resize={settings.resize} view={view} onView={setView} large={large} onLarge={enlarge} moved={moved} onMoved={() => setMoved(true)} onClose={() => setShowing(false)} />
             ) : (
               <button type="button" className="slit-open on-steel" onClick={() => setShowing(true)}>
                 <ChevronDown size={20} strokeWidth={1.9} aria-hidden="true" />

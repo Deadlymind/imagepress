@@ -34,6 +34,11 @@
   font-family: var(--display);
 }
 
+/* The units are longer there, so half the marks on the scale are enough. */
+[lang="ar"] .ruler span:nth-child(even) {
+  display: none;
+}
+
 /* Back and forth point the other way where the writing does. */
 [dir="rtl"] .turns {
   scale: -1 1;

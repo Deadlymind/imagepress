@@ -34,8 +34,11 @@ async function stretch(page: Page): Promise<void> {
 
 /** Waits until the page has worked out its figures. */
 async function ready(page: Page, name: string): Promise<void> {
-  if (name === "home") await expect(page.locator(".bed .text-btn")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
-  else await expect(page.locator('.row[data-status="done"]')).toHaveCount(3, { timeout: 60_000 });
+  if (name === "home") {
+    // The plate moves only once the photo is there; the untouched photo weighs two megabytes.
+    await expect.poll(() => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight)), { timeout: 30_000 }).toBeLessThan(1_500_000);
+    await expect(page.locator(".bed .text-btn")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  } else await expect(page.locator('.row[data-status="done"]')).toHaveCount(3, { timeout: 60_000 });
 }
 
 /** Words that are torn, cut off or on top of each other, at the places where the room is short. */
@@ -60,10 +63,11 @@ async function cramped(page: Page): Promise<string[]> {
 }
 
 /** Everything that does not fit on one of the screens. */
-async function misfits(page: Page, picture: string): Promise<string[]> {
+async function misfits(page: Page, picture: string, prepare?: (page: Page) => Promise<void>): Promise<string[]> {
   const list: string[] = [];
   for (const screen of SCREENS) {
     await page.setViewportSize(screen);
+    await prepare?.(page);
     await settle(page, 350);
     for (const found of [...(await overflow(page)), ...(await cramped(page))]) list.push(`${screen.width}: ${found}`);
     await shoot(page, `${picture}-${screen.width}`);
@@ -71,6 +75,7 @@ async function misfits(page: Page, picture: string): Promise<string[]> {
     const settings = page.locator(".bed-settings");
     if (screen.width !== 390 || !(await settings.count())) continue;
     await settings.click();
+    await prepare?.(page);
     await settle(page, 350);
     for (const found of await cramped(page)) list.push(`sheet: ${found}`);
     await shoot(page, `${picture}-sheet`);
@@ -87,8 +92,7 @@ for (const { name, address } of PAGES) {
     await page.addInitScript(() => localStorage.setItem("loadout.language", "fr"));
     await page.goto(address);
     await ready(page, name);
-    await stretch(page);
-    expect(await misfits(page, `long-${name}`)).toEqual([]);
+    expect(await misfits(page, `long-${name}`, stretch)).toEqual([]);
   });
 
   test(`${name} fits in German and Arabic`, async ({ page }) => {

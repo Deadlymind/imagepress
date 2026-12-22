@@ -189,6 +189,9 @@
   border-collapse: collapse;
   text-align: start;
 }
+.manifest[aria-busy="true"] tbody {
+  opacity: 0.45;
+}
 .manifest :is(th, td) {
   padding: 11px 16px 11px 0;
   border-block-start: 1px solid var(--line);
