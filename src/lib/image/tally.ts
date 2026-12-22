@@ -22,5 +22,10 @@ export function readTally(raw: unknown): Tally {
 
 export function addToTally(tally: Tally, saved: readonly { before: number; after: number }[], day: string): Tally {
   if (!saved.length) return tally;
-  return saved.reduce((sum, one) => ({ ...sum, images: sum.images + 1, before: sum.before + one.before, after: sum.after + one.after }), { ...tally, since: tally.since ?? day });
+  let { before, after } = tally;
+  for (const one of saved) {
+    before += one.before;
+    after += one.after;
+  }
+  return { images: tally.images + saved.length, before, after, since: tally.since ?? day };
 }

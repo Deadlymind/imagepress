@@ -657,7 +657,7 @@ function shadeLand(x, y, z, t) {
   out[1] = g * (sunColour[1] * lit + (0.39 * up + 0.12 + back) * hollow);
   out[2] = b * (sunColour[2] * lit + (0.60 * up + 0.17 + back) * hollow);
 }
-function haze(t, oy, dy, x) {
+function haze(t, oy, dy) {
   const s = 1 - Math.exp(-t * 0.000098);
   const a = 0.0026 * smooth(60, 520, t);
   const k = 0.021;
@@ -734,11 +734,11 @@ function trace(ox, oy, oz, dx, dy, dz, clouds) {
   }
   if (land > 0) {
     shadeLand(ox + dx * land, oy + dy * land, oz + dz * land, land);
-    haze(land, oy, dy, ox + dx * land);
+    haze(land, oy, dy);
     return land;
   }
   sky(dx, dy, dz, clouds);
-  haze(9000, oy, Math.max(0.0005, dy), 0);
+  haze(9000, oy, Math.max(0.0005, dy));
   return -1;
 }
 const eye = [0, 3.3, 0];
