@@ -218,9 +218,9 @@
 /* One photo, several widths. */
 .spread-head {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(280px, 5fr);
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
   align-items: end;
-  gap: 20px clamp(40px, 6vw, 96px);
+  gap: 20px clamp(28px, 3vw, 48px);
 }
 .spread-grid {
   display: grid;

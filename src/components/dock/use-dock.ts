@@ -20,6 +20,7 @@ export interface DockDocument {
 }
 
 const nobody: ReadonlySet<string> = new Set();
+const NO_WISH: Arrival = { samples: null, quality: null, expecting: false };
 /** A slider that is still moving should not start a run at every step. */
 const SETTLE = 120;
 
@@ -31,7 +32,6 @@ function sayLeftOut(files: readonly File[], text: string): void {
 
 export function useDock() {
   const [store] = useState(() => new DockStore());
-  const [arrival] = useState<Arrival>(() => readArrival(window.location.search));
   const { value, set, undo, redo, canUndo, canRedo, reset } = useHistory<DockDocument>(() => ({ settings: loadSettings(), list: [] }));
   const { settings, list } = value;
   const [selected, select] = useState<string | null>(null);
@@ -46,10 +46,16 @@ export function useDock() {
   /** Files that arrive while the last batch is still being read. */
   const inbox = useRef<File[]>([]);
   const ready = useRef(false);
+  /** What the address asked for. */
+  const arrival = useRef<Arrival | null>(null);
   /** The batch of the last visit, as long as nothing has been done with it. */
   const untouched = useRef<readonly DockItem[] | null>(null);
 
   useEffect(() => () => store.close(), [store]);
+  useEffect(() => {
+    // Not while rendering: a link from the home page changes the address only once this page is in place.
+    arrival.current ??= readArrival(window.location.search);
+  }, []);
 
   // --- What is on the dock ------------------------------------------------------------------
   const takeSamples = useCallback(
@@ -249,17 +255,18 @@ export function useDock() {
     };
 
     const open = async () => {
+      const wish = arrival.current ?? NO_WISH;
       const last = await bringBack().catch(() => []);
       const files = [...takePendingFiles(), ...inbox.current.splice(0)];
       let fresh: DockItem[] = [];
       if (files.length) fresh = takeFiles(files, []);
-      else if (arrival.samples || (!last.length && !arrival.expecting)) {
-        const wanted = arrival.quality === null ? undefined : { quality: arrival.quality };
-        fresh = await takeSamples(arrival.samples ?? SAMPLES, wanted).catch(() => []);
+      else if (wish.samples || (!last.length && !wish.expecting)) {
+        const wanted = wish.quality === null ? undefined : { quality: wish.quality };
+        fresh = await takeSamples(wish.samples ?? SAMPLES, wanted).catch(() => []);
         // Asked for and not there is worth a word; a first visit without a connection just starts empty.
-        if (!fresh.length && arrival.samples) toast.error("The sample images could not be loaded.");
+        if (!fresh.length && wish.samples) toast.error("The sample images could not be loaded.");
       }
-      if (arrival.samples) window.history.replaceState(window.history.state, "", withoutWish(window.location.href));
+      if (wish.samples) window.history.replaceState(window.history.state, "", withoutWish(window.location.href));
       const start = fresh.length ? fresh : last;
       reset({ settings: now.current.settings, list: start });
       setCounted(new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
@@ -270,7 +277,7 @@ export function useDock() {
       if (fresh.length && last.length) putAside(last);
     };
     void open();
-  }, [draftRead, arrival, store, reset, putAside, takeFiles, takeSamples]);
+  }, [draftRead, store, reset, putAside, takeFiles, takeSamples]);
   // Whatever came in while the dock was opening.
   useEffect(() => {
     if (!opening && inbox.current.length) add(inbox.current.splice(0), "opened");

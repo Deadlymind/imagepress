@@ -154,6 +154,13 @@ test.describe("the dock", () => {
     await expect(rows(page).first()).toContainText("Place removed");
     await settle(page, 500);
     await shoot(page, "dock-done");
+    // The scale is as tall as what stands on it, also after a walk down the page.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    const heights = await page.locator(".dock-bed").evaluate((bed) => [(bed as HTMLElement).offsetHeight, [...bed.children].reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0)]);
+    expect(heights[0]).toBe(heights[1]);
 
     const { name, bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (3)" }).click());
     expect(name).toBe("imagepress-3-images.zip");

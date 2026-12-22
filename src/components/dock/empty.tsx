@@ -1,9 +1,16 @@
+"use client";
 import { ClipboardPaste, ImagePlus } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 /** The open press: nothing between the jaws yet. */
 export function Empty({ onAdd, onPaste, onSamples }: { onAdd: () => void; onPaste: () => void; onSamples: () => void }) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Whoever takes the last image off a long list may stand further down than this page now goes.
+    section.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
-    <section className="empty" aria-labelledby="empty-title">
+    <section ref={section} className="empty" aria-labelledby="empty-title">
       <h2 id="empty-title" className="pressed">
         Drop images here
       </h2>

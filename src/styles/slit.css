@@ -6,8 +6,7 @@
 }
 .slit-stage {
   position: relative;
-  /* What is left above three rows of the list. */
-  height: clamp(190px, 100svh - 624px, 42svh);
+  height: var(--stage);
   overflow: hidden;
   background: var(--steel-deep);
   cursor: ew-resize;
@@ -141,8 +140,11 @@
   font-weight: 600;
   color: var(--on-steel-muted);
 }
-.views button:hover {
+.views button:hover:not(:disabled) {
   color: var(--on-steel);
+}
+.views button:disabled {
+  opacity: 0.45;
 }
 .views [aria-pressed="true"] {
   background: var(--steel-deep);
@@ -162,9 +164,6 @@
   font-weight: 600;
 }
 @media (max-width: 640px) {
-  .slit-stage {
-    height: clamp(170px, 29svh, 300px);
-  }
   .slit-stage .grip {
     left: clamp(34px, var(--split), calc(100% - 34px));
     min-height: 48px;

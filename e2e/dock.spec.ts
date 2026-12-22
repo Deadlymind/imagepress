@@ -112,7 +112,7 @@ test("takes images that are dropped and pasted", async ({ page }) => {
 
 test("converts, resizes and names files as asked", async ({ page }) => {
   await open(page);
-  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await page.getByRole("radio", { name: "JPEG" }).check();
   await page.getByRole("combobox", { name: "Resize mode" }).selectOption({ label: "Exact size" });
   await page.getByRole("textbox", { name: "Width", exact: true }).fill("300");
   await page.getByRole("textbox", { name: "Height", exact: true }).fill("200");
@@ -134,7 +134,7 @@ test("converts, resizes and names files as asked", async ({ page }) => {
 
 test("makes a set of widths with its markup", async ({ page }) => {
   await open(page);
-  await page.locator(".choice").getByText("WebP", { exact: true }).click();
+  await page.getByRole("radio", { name: "WebP" }).check();
   await page.getByRole("switch", { name: "Make a set for a web page" }).check();
   const widths = page.getByRole("textbox", { name: "Widths in pixels" });
   await widths.fill("320, 160, 9999, 160");
@@ -160,7 +160,7 @@ test("waits for the word when live update is off", async ({ page }) => {
   await open(page);
   const before = await total(page);
   await page.getByRole("switch", { name: "Live update" }).uncheck();
-  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await page.getByRole("radio", { name: "JPEG" }).check();
   await expect(page.getByText("Settings changed. 2 images still use the old ones.")).toBeVisible();
   await expect(rows(page).first()).toContainText("Old settings");
   expect(await total(page)).toBe(before);
@@ -175,7 +175,7 @@ test("keeps settings under a name", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Thumbnail" }).click();
   await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "true");
-  await page.locator(".choice").getByText("JPEG", { exact: true }).click();
+  await page.getByRole("radio", { name: "JPEG" }).check();
   await expect(page.getByRole("button", { name: "Thumbnail" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Save as a recipe" }).click();
   await page.getByRole("textbox", { name: "Name of the recipe" }).fill("  Shop   tiles ");

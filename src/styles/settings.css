@@ -33,10 +33,15 @@
   border-block-end-color: var(--red);
 }
 .side-now {
-  flex: 1;
-  text-align: end;
-  font-size: 15px;
-  font-weight: 600;
+  margin-inline-start: auto;
+  font-family: var(--display);
+  font-weight: 750;
+  font-variation-settings: "wdth" 84;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.side-now + .side-close {
+  margin-inline-start: 0;
 }
 .group {
   display: grid;
@@ -370,6 +375,12 @@ input[type="range"]::-moz-range-thumb {
   font-size: 15px;
   line-height: 1.4;
   color: var(--muted);
+}
+.way-more .chips {
+  gap: 6px;
+}
+.way-more .chips button {
+  padding-inline: 11px;
 }
 .way-more {
   display: grid;

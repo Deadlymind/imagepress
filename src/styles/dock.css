@@ -9,7 +9,11 @@ body:has(.dock) {
   /* The open slot between the plate and the picture. */
   --slot: 16px;
   --head: calc(68px + var(--slot));
+  /* The scale measures itself and sets this again. */
   --bed: 134px;
+  /* The picture takes what is left above three rows of the list. */
+  --stage: clamp(190px, 100svh - 624px, 42svh);
+  --cover: calc(var(--head) + var(--stage) + 58px);
   display: grid;
   grid-template:
     "head head" auto
@@ -84,8 +88,8 @@ body:has(.dock) {
 .rows-head,
 .row {
   display: grid;
-  grid-template-columns: minmax(230px, 5fr) minmax(190px, 6fr) 84px 124px;
-  column-gap: 24px;
+  grid-template-columns: minmax(285px, 1fr) minmax(170px, 1fr) 72px 124px;
+  column-gap: 20px;
   align-items: center;
 }
 .rows-head {
@@ -134,13 +138,18 @@ body:has(.dock) {
 }
 .row-main {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
+  grid-template-columns: 80px minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 0;
   border: 0;
   background: none;
   text-align: start;
+  /* Going through the list by keyboard must not end behind the picture or the scale. */
+  scroll-margin-block: calc(var(--cover) + 24px) calc(var(--bed) + 40px);
+}
+.dock-main:has(.slit-open) {
+  --cover: calc(var(--head) + 48px);
 }
 /* The whole row chooses the image; the buttons at its end lie above. */
 .row-main::after {
@@ -158,8 +167,8 @@ body:has(.dock) {
 .row-picture {
   display: grid;
   place-items: center;
-  width: 90px;
-  height: 66px;
+  width: 80px;
+  height: 60px;
   overflow: hidden;
   border-radius: 2px;
   background: var(--well);
@@ -277,13 +286,18 @@ body:has(.dock) {
   color: var(--muted);
 }
 
-/* Half the marks are enough where the scale is short. */
-@container dock (max-width: 900px) {
+/* Half the marks are enough where the scale is short, and none where it is shorter still. */
+@container dock (max-width: 940px) {
   .ruler span:nth-child(even) {
     display: none;
   }
 }
-@container dock (max-width: 700px) {
+@container dock (max-width: 860px) {
+  .ruler {
+    visibility: hidden;
+  }
+}
+@container dock (max-width: 790px) {
   .rows {
     --label: 146px;
     padding-block-start: 14px;
@@ -324,10 +338,11 @@ body:has(.dock) {
   justify-items: start;
   gap: 20px;
   min-height: 100%;
-  padding: 56px var(--side);
+  padding: 48px var(--side);
+  scroll-margin-block: var(--head) var(--bed);
 }
 .empty h2 {
-  font-size: clamp(38px, 6.4vw, 96px);
+  font-size: clamp(36px, 7.2cqi, 120px);
 }
 .empty-doors {
   display: flex;
@@ -343,8 +358,11 @@ body:has(.dock) {
   position: sticky;
   inset-block-end: 0;
   z-index: 11;
-  min-height: var(--bed);
   transition: --wdth 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+/* The frame of the page before the dock opens. */
+.dock-bed[data-frame] {
+  min-height: var(--bed);
 }
 .dock-bed .weight-bar {
   height: 14px;
@@ -451,6 +469,11 @@ body:has(.dock) {
   }
   .side-close {
     display: inline-grid;
+    margin-inline-start: auto;
+  }
+  /* The sheet lies over the scale, so the weight is said here too. */
+  .side-now {
+    display: block;
   }
 }
 @media (max-width: 640px) {
@@ -458,6 +481,7 @@ body:has(.dock) {
     --slot: 10px;
     --head: calc(56px + var(--slot));
     --title: 32px;
+    --stage: clamp(170px, 29svh, 300px);
   }
   /* The title scrolls away; the tools stay. */
   .dock-head {
@@ -559,6 +583,7 @@ body:has(.dock) {
     --bed: 104px;
   }
   .dock-bed .bed-row {
+    grid-template-columns: minmax(min(330px, 27vw), auto) minmax(0, 1fr) auto;
     padding-block: 10px 12px;
   }
   .dock-bed .bed-weight {
@@ -567,6 +592,9 @@ body:has(.dock) {
 }
 /* On low screens, such as a phone on its side, nothing but the tools and the scale may stick. */
 @media (max-height: 520px) {
+  .dock {
+    --cover: var(--head);
+  }
   .slit-room {
     position: static;
   }

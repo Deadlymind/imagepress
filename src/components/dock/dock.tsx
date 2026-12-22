@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { runCommand, toast, useCommands } from "@/kit";
 import type { View } from "@/lib/dock/stage";
 import { recipes as shelf } from "@/lib/dock/stores";
-import { formatBytes, formatPercent, percentSaved } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { OUTPUT_EXT, OUTPUT_MIME, resolveOutputFormat } from "@/lib/image/formats";
 import { dayOf, fillPattern } from "@/lib/image/naming";
 import { applyRecipe, BUILT_IN } from "@/lib/image/recipes";
@@ -108,8 +108,6 @@ function Workspace() {
     return `${fillPattern(settings.pattern, facts)}.${OUTPUT_EXT[format]}`;
   };
   const like = parcel && current ? { name: parcel.name, type: OUTPUT_MIME[store.row(current.id).result?.output.format ?? "jpeg"] } : null;
-  const percent = percentSaved(totals.before, totals.after);
-  const now = totals.before ? t("{size}, {percent} lighter", { size: formatBytes(totals.after, lang), percent: formatPercent(Math.max(0, percent), lang) }) : "";
 
   return (
     <div className="dock" data-empty={(!opening && !list.length) || undefined}>
@@ -167,7 +165,7 @@ function Workspace() {
         sheet={sheet}
         tab={tab}
         onTab={setTab}
-        now={now}
+        now={totals.before ? formatBytes(totals.after, lang) : ""}
         all={<Settings dock={dock} example={exampleOf()} />}
         one={current ? <ImageSheet dock={dock} item={current} parcel={parcel} onDownload={out.downloadOne} /> : <p className="hint side-none">Add an image to see what is in it.</p>}
       />
@@ -202,7 +200,7 @@ export function Dock() {
         <Opening />
       </div>
       <div className="dock-side" />
-      <div className="dock-bed on-steel">
+      <div className="dock-bed on-steel" data-frame="">
         <div className="weight-bar" />
         <div className="bed-row" />
       </div>

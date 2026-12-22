@@ -91,15 +91,22 @@
 }
 .policy {
   display: grid;
-  gap: 40px;
-  max-width: 74ch;
+  grid-template-columns: minmax(0, 68ch) minmax(340px, 480px);
+  justify-content: space-between;
+  gap: 40px clamp(40px, 6vw, 96px);
   margin-block-start: clamp(36px, 5vw, 60px);
 }
 .policy section {
   display: grid;
   gap: 12px;
 }
-.saved-here {
+.policy .saved-here {
+  grid-column: 2;
+  /* Beside all the other parts. */
+  grid-row: 1 / span 6;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 28px;
   padding: 24px clamp(18px, 2.4vw, 30px) 26px;
   background: var(--sheet);
   border-block-start: 6px solid var(--steel);
@@ -123,6 +130,15 @@
 }
 .lost .closing-doors {
   margin-block-start: 12px;
+}
+@media (max-width: 960px) {
+  .policy {
+    grid-template-columns: minmax(0, 74ch);
+  }
+  .policy .saved-here {
+    grid-area: auto;
+    position: static;
+  }
 }
 @media (max-width: 860px) {
   .faq {

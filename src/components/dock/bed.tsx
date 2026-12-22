@@ -51,8 +51,9 @@ export function Bed({ totals, ready, files, saving, onSave, onStop, onApply, lik
   const { images, done, working, stale, before, after } = totals;
   const percent = percentSaved(before, after);
   const share = before > 0 ? after / before : 1;
-  const zip = files > 1;
-  const label = zip || ready !== 1 ? t("Download ZIP ({count})", { count: ready || images }) : t("Download");
+  // While the press works the button already says what it will save.
+  const count = working ? images : ready;
+  const label = files > 1 || count > 1 ? t("Download ZIP ({count})", { count }) : t("Download");
 
   let figure = formatBytes(after, lang);
   let headline = "";

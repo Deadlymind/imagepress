@@ -221,7 +221,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
           </p>
         ) : null}
       </div>
-      <div className="weight-bar" aria-hidden="true" style={{ "--left": output ? Math.min(1, output.blob.size / Math.max(1, file.size)) : 1 } as CSSProperties}>
+      <div className="weight-bar" aria-hidden="true" style={{ "--left": output ? Math.min(1, output.blob.size / Math.max(1, file.size)) : working ? 1 : 0 } as CSSProperties}>
         <i />
       </div>
       <div className="slit-tools on-steel">
@@ -233,7 +233,8 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
             <button
               key={one.view}
               type="button"
-              aria-pressed={shown === one.view}
+              aria-pressed={placed !== null && shown === one.view}
+              disabled={!placed}
               onClick={() => {
                 onView(one.view);
                 setPan(middle);

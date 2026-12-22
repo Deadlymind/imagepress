@@ -59,6 +59,7 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
     : [FORMAT_LABEL[format], formatBytes(file.size, lang)];
   const shareText = `${percent > 0 ? "−" : percent < 0 ? "+" : ""}${formatPercent(Math.abs(percent), lang)}`;
   const thumb = store.url(id, output?.thumb);
+  const again = row.stale ? t("Compress with current settings") : t("Try again");
   const place = output?.after?.place ? "there" : output?.before?.place ? "gone" : null;
 
   return (
@@ -151,7 +152,7 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
         ) : (
           <>
             {row.status === "failed" || row.status === "stopped" || row.stale ? (
-              <button type="button" className="icon-btn" aria-label={t("Try again")} title={t("Try again")} onClick={() => store.retry(id)}>
+              <button type="button" className="icon-btn" aria-label={again} title={again} onClick={() => store.retry(id)}>
                 <RotateCw size={19} strokeWidth={1.9} aria-hidden="true" />
               </button>
             ) : null}

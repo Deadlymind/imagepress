@@ -2,7 +2,7 @@
 import { useId, useRef, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { tally } from "@/lib/dock/stores";
-import { colourCount, formatBytes, formatScore } from "@/lib/format";
+import { colourCount, formatBytes, formatScore, formatSize } from "@/lib/format";
 import { colorsForQuality } from "@/lib/image/encode";
 import { supportedFormat } from "@/lib/image/formats";
 import { TOKENS, unknownTokens } from "@/lib/image/naming";
@@ -56,7 +56,7 @@ function Weight({ settings, change, mayWritePng }: PartProps & { mayWritePng: bo
         <div className="chips" role="group" aria-label={t("Common target sizes")}>
           {TARGETS.map((kb) => (
             <button key={kb} type="button" className="nums" aria-pressed={settings.targetKB === kb} onClick={() => change({ targetKB: kb })}>
-              {formatBytes(kb * 1000, lang)}
+              {kb < 1000 ? formatSize(kb, "KB", 0, lang) : formatSize(kb / 1000, "MB", 0, lang)}
             </button>
           ))}
         </div>

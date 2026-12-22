@@ -116,8 +116,8 @@
   grid-row: 3;
   container-type: size;
   background: var(--steel-deep);
-  /* The photo ends where the plate presses on it. */
-  clip-path: inset(calc(var(--p, 0) * var(--travel, 0px)) 0 0 0);
+  /* The photo ends a little behind the plate, so that no gap opens between the two while they move. */
+  clip-path: inset(calc(var(--p, 0) * var(--travel, 0px) - 30px) 0 0 0);
   transition: clip-path var(--settle);
 }
 .shot {
