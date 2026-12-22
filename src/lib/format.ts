@@ -15,9 +15,9 @@ export function formatPercent(percent: number, lang = locale()): string {
   return format.format(percent / 100);
 }
 
-/** Format an already scaled size without changing the measurement or precision. */
+/** Format an already scaled size without changing the measurement or precision. The number and its unit stay on one line. */
 function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
-  if (lang === "en") return `${value.toFixed(digits)} ${unit}`;
+  if (lang === "en") return `${value.toFixed(digits)}\u00a0${unit}`;
   const key = `${lang}-${unit}-${digits}`;
   let format = sizeFormats.get(key);
   if (!format) {
@@ -32,7 +32,7 @@ function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = 
     });
     sizeFormats.set(key, format);
   }
-  return format.format(value);
+  return format.format(value).replaceAll(" ", "\u00a0");
 }
 
 /** Formats a byte count. 1 KB is 1000 bytes, as on the packaging of every disk and in the size limits of most websites. */

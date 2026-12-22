@@ -306,7 +306,8 @@
 }
 .closing-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 6fr) minmax(0, 6fr);
+  /* The heading fills two lines, not three. */
+  grid-template-columns: minmax(280px, 7fr) minmax(0, 5fr);
   gap: 44px clamp(40px, 6vw, 96px);
 }
 .closing-doors {
@@ -321,8 +322,8 @@
 }
 .specs > div {
   display: grid;
-  grid-template-columns: 8.5em minmax(0, 1fr);
-  gap: 4px 20px;
+  grid-template-columns: 7.4em minmax(0, 1fr);
+  gap: 4px 16px;
   padding-block: 14px;
   border-block-start: 1px solid var(--line);
 }

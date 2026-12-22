@@ -326,7 +326,7 @@ test.describe("the dock", () => {
     const sheet = page.getByRole("complementary", { name: "Settings" });
     await expect(sheet).toBeVisible();
     await sheet.getByText("Hit a size").tap();
-    await sheet.getByRole("button", { name: "100 KB" }).tap();
+    await sheet.getByRole("button", { name: "100\u00a0KB" }).tap();
     await page.waitForTimeout(400);
     await shoot(page, "dock-phone-settings");
     await sheet.getByRole("button", { name: "Close the settings" }).tap();

@@ -5,6 +5,12 @@
   word-break: auto-phrase;
 }
 
+/* Korean has spaces and breaks there, unless a word alone is too long for its place. */
+:root:lang(ko) body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /*
   Letters from other faces have one width. So the headings of the home page keep their line breaks,
   and the plate presses them as they are.
