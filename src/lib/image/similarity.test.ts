@@ -118,7 +118,7 @@ describe("which parts are compared", () => {
   });
 
   /** All pieces lie inside the picture, and none on another one. */
-  function check({ width, height, places }: Pieces, [wide, high]: readonly number[]) {
+  function check({ width, height, places }: Pieces, [wide, high]: readonly [number, number]) {
     expect([width % 8, height % 8]).toEqual([0, 0]);
     for (const [i, { x, y }] of places.entries()) {
       expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
@@ -127,7 +127,9 @@ describe("which parts are compared", () => {
       for (const other of places.slice(0, i)) expect(Math.abs(other.x - x) >= width || Math.abs(other.y - y) >= height).toBe(true);
     }
   }
-  const sizes = [[4200, 2800], [8160, 6120], [2401, 2401], [1170, 12_001], [9000, 301], [3000, 640]] as const;
+  type Size = readonly [width: number, height: number];
+  const sizes: readonly Size[] = [[4200, 2800], [8160, 6120], [2401, 2401], [1170, 12_001], [9000, 301], [3000, 640]];
+  const more: readonly Size[] = [...sizes, [2400, 1600]];
 
   it("looks at pieces of large pictures only, spread evenly", () => {
     expect(closeUps(2400, 1600)).toBeNull();
@@ -146,7 +148,7 @@ describe("which parts are compared", () => {
   it("looks for words nearly everywhere, and in a small picture everywhere", () => {
     expect(samplesOf(640, 443)).toEqual({ width: 640, height: 440, places: [{ x: 0, y: 2 }] });
     expect(samplesOf(12, 300)).toBeNull();
-    for (const size of [...sizes, [2400, 1600]] as const) {
+    for (const size of more) {
       const samples = samplesOf(...size);
       if (!samples) throw new Error("No samples");
       check(samples, size);
