@@ -144,6 +144,10 @@ test("keeps the work of two tabs apart, and offers the other one", async ({ page
   await expect(rows(second)).toHaveCount(1);
   expect(await names(second)).toEqual(["harbour.png"]);
   await second.waitForTimeout(1300);
+  await second.setViewportSize({ width: 390, height: 844 });
+  await settle(second, 400);
+  await shoot(second, "dock-other-tab-phone");
+  await second.setViewportSize({ width: 1280, height: 720 });
   await second.getByRole("button", { name: "Switch back" }).click();
   await pressed(second, 3);
   expect(await names(second)).toEqual(["harbour.png", "lamp.png", "quay.png"]);
@@ -163,6 +167,28 @@ test("keeps the work of two tabs apart, and offers the other one", async ({ page
   // Changing over is a step like any other.
   await second.getByRole("button", { name: "Undo" }).click();
   await pressed(second, 3);
+
+  // The privacy page counts the images of both, and clears all of them.
+  await second.waitForTimeout(1300);
+  await second.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Privacy" }).click();
+  await expect(second.getByText("3 images are saved here now.")).toBeVisible();
+  await second.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(second.getByText("No images are saved here now.")).toBeVisible();
+  const left = await second.evaluate(
+    () =>
+      new Promise<string[]>((done, fail) => {
+        const request = indexedDB.open("loadout");
+        request.onerror = () => fail(request.error);
+        request.onsuccess = () => {
+          const keys = request.result.transaction("drafts").objectStore("drafts").getAllKeys();
+          keys.onsuccess = () => done(keys.result.map(String));
+        };
+      }),
+  );
+  expect(left.filter((key) => /^batch(~|$|-file-)/.test(key))).toEqual([]);
+  await second.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Compressor" }).click();
+  await pressed(second, 3);
+  expect((await names(second))[0]).toBe("fjord-cabins.jpg");
   expect(others).toEqual([]);
 });
 

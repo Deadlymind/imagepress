@@ -41,7 +41,8 @@ export const keptImages = (): Promise<number> =>
 
 export async function clearWork(): Promise<void> {
   leaveDock(null);
-  await Promise.all(DRAFTS.map(removeKey));
+  // This takes the batch of another tab along.
+  await removeKey(BATCH);
   await keepFiles(new Map());
 }
 

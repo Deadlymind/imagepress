@@ -634,6 +634,19 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   .k-toast {
     width: 100%;
   }
+  .k-toast[data-wide] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+  }
+  .k-toast[data-wide] .k-icon-button {
+    grid-area: 1 / 2;
+  }
+  .k-toast[data-wide] .k-toast-action {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-block-end: 4px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .k-sheet[open],
