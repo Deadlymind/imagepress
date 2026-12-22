@@ -1,18 +1,22 @@
-// Generates the bundled sample images and the Open Graph image.
-// Run with: node scripts/make-assets.mjs
-// Uses sharp, which is installed alongside Next.js. All artwork is drawn here, so the
-// samples are free to redistribute.
-import { mkdir, writeFile } from "node:fs/promises";
+// Draws the bundled sample images. All artwork is made here, so it may be passed on with the app.
+//
+//   node scripts/draw-photo.mjs 2400 4 fjord.raw    only when the photo itself should change
+//   node scripts/make-assets.mjs [fjord.raw]
+//
+// Uses sharp, which is installed alongside Next.js.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { exifSegment, makeExif, withSegments } from "./exif.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const samples = path.join(root, "public", "samples");
 await mkdir(samples, { recursive: true });
+const wrote = (file, size) => console.log("wrote", path.relative(root, file), size);
 
-/** Small seeded generator so every run produces the same files. */
-function rng(seed) {
+/** Small seeded generator, so every run draws the same pictures. */
+function random(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -22,204 +26,141 @@ function rng(seed) {
   };
 }
 
-// 1. A photo-like harbour scene with film grain (JPEG) ------------------------------------
-{
-  const rand = rng(7);
-  const W = 2400;
-  const H = 1600;
-  const horizon = 930;
-  let stars = "";
-  for (let i = 0; i < 160; i++) {
-    stars += `<circle cx="${(rand() * W).toFixed(0)}" cy="${(rand() * 520).toFixed(0)}" r="${(0.6 + rand() * 1.6).toFixed(1)}" fill="#fff" opacity="${(0.15 + rand() * 0.6).toFixed(2)}"/>`;
-  }
-  let clouds = "";
-  for (let i = 0; i < 26; i++) {
-    const cx = rand() * W;
-    const cy = 260 + rand() * 520;
-    clouds += `<ellipse cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" rx="${(160 + rand() * 380).toFixed(0)}" ry="${(14 + rand() * 38).toFixed(0)}" fill="${rand() > 0.5 ? "#ffd9b0" : "#f08a7b"}" opacity="${(0.12 + rand() * 0.25).toFixed(2)}"/>`;
-  }
-  const ridge = (base, amp, step, seed) => {
-    const r = rng(seed);
-    let d = `M0 ${horizon} L0 ${base}`;
-    for (let x = 0; x <= W; x += step) d += ` L${x} ${(base - r() * amp).toFixed(0)}`;
-    return `${d} L${W} ${horizon} Z`;
-  };
-  let ripples = "";
-  for (let i = 0; i < 420; i++) {
-    const y = horizon + 6 + Math.pow(rand(), 1.6) * (H - horizon - 10);
-    const depth = (y - horizon) / (H - horizon);
-    const w = 20 + rand() * 180 * (0.3 + depth);
-    const x = rand() * W;
-    const nearSun = Math.max(0, 1 - Math.abs(x - 1560) / (160 + depth * 520));
-    ripples += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${(1.5 + depth * 5).toFixed(1)}" rx="2" fill="${nearSun > 0.25 ? "#ffd27a" : "#a9c1e8"}" opacity="${(0.08 + nearSun * 0.55 + rand() * 0.12).toFixed(2)}"/>`;
-  }
-  let boats = "";
-  for (const [bx, by, s] of [
-    [520, 1010, 1],
-    [1010, 975, 0.6],
-    [1960, 1060, 1.35],
-    [2240, 990, 0.7],
-  ]) {
-    boats += `<g transform="translate(${bx} ${by}) scale(${s})" fill="#141a2c"><path d="M-70 0h140l-22 26h-96z"/><rect x="-3" y="-120" width="6" height="120"/><path d="M6 -112 L62 -12 H6z" opacity=".9"/><path d="M-6 -96 L-48 -12 H-6z" opacity=".8"/></g>`;
-  }
-  let lights = "";
-  for (let i = 0; i < 70; i++) {
-    const x = rand() * W;
-    lights += `<circle cx="${x.toFixed(0)}" cy="${(horizon - 6 - rand() * 60).toFixed(0)}" r="${(1.5 + rand() * 2.5).toFixed(1)}" fill="#ffd89a" opacity="${(0.5 + rand() * 0.5).toFixed(2)}"/>`;
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141b3c"/><stop offset=".45" stop-color="#5a3f78"/><stop offset=".75" stop-color="#e0736a"/><stop offset="1" stop-color="#ffc27a"/></linearGradient>
-    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9795f"/><stop offset=".18" stop-color="#5b4a78"/><stop offset="1" stop-color="#0d1430"/></linearGradient>
-    <radialGradient id="glow" cx=".65" cy=".58" r=".5"><stop offset="0" stop-color="#fff1c4" stop-opacity=".95"/><stop offset=".25" stop-color="#ffb55e" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a5e" stop-opacity="0"/></radialGradient>
-    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0.9 0 0 0 -0.28"/></filter>
-    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
-    <filter id="haze"><feGaussianBlur stdDeviation="3"/></filter>
-  </defs>
-  <rect width="${W}" height="${horizon}" fill="url(#sky)"/>
-  ${stars}
-  <rect width="${W}" height="${horizon}" fill="url(#glow)"/>
-  <g filter="url(#soft)">${clouds}</g>
-  <circle cx="1560" cy="${horizon - 70}" r="92" fill="#fff3cf"/>
-  <path d="${ridge(horizon - 150, 190, 60, 11)}" fill="#3d3566" opacity=".75" filter="url(#haze)"/>
-  <path d="${ridge(horizon - 70, 130, 40, 23)}" fill="#272649"/>
-  <path d="${ridge(horizon - 22, 60, 26, 31)}" fill="#15182f"/>
-  ${lights}
-  <rect y="${horizon}" width="${W}" height="${H - horizon}" fill="url(#sea)"/>
-  ${ripples}
-  ${boats}
-  <rect width="${W}" height="${H}" filter="url(#grain)" opacity=".55"/>
-</svg>`;
-  const out = path.join(samples, "harbour-dusk.jpg");
-  await sharp(Buffer.from(svg)).jpeg({ quality: 93, chromaSubsampling: "4:4:4" }).toFile(out);
-  console.log("wrote", path.relative(root, out));
+// 1. The photo, with everything a camera writes into the file (JPEG) ------------------------
+if (process.argv[2]) {
+  const raw = await readFile(process.argv[2]);
+  const photo = () => sharp(raw, { raw: { width: 2400, height: 1600, channels: 3 } });
+  const preview = await photo().resize(240).jpeg({ quality: 70 }).toBuffer();
+  const jpeg = await photo().jpeg({ quality: 96, chromaSubsampling: "4:4:4" }).toBuffer();
+  // Everything here is made up. The place is open water in the Vestfjord.
+  const exif = makeExif({
+    caption: "Ours is the yellow one",
+    make: "Pinhole & Sons",
+    model: "Model Nine",
+    software: "Darkroom 4.2",
+    taken: "2026:03:07 17:42:10",
+    author: "Olive Aperture",
+    orientation: 1,
+    exposure: [1, 60],
+    aperture: 2.8,
+    iso: 800,
+    focalLength: 35,
+    lens: "35 mm f/2",
+    serial: "PS9-004417",
+    place: { latitude: 67.90214, longitude: 14.00387, altitude: 3 },
+    preview,
+  });
+  const file = path.join(samples, "fjord-cabins.jpg");
+  const full = withSegments(jpeg, exifSegment(exif));
+  await writeFile(file, full);
+  wrote(file, full.length);
+  // Shown until the photo itself has arrived.
+  const small = path.join(samples, "fjord-cabins-small.webp");
+  wrote(small, (await photo().resize(1200).webp({ quality: 72 }).toFile(small)).size);
 }
 
-// 2. An app window on a transparent background (PNG) ---------------------------------------
+// 2. A tide table on a transparent ground (PNG) ---------------------------------------------
 {
-  const rand = rng(21);
   const W = 1600;
   const H = 1100;
-  let bars = "";
-  for (let i = 0; i < 12; i++) {
-    const h = 60 + rand() * 250;
-    bars += `<rect x="${(560 + i * 76).toFixed(0)}" y="${(760 - h).toFixed(0)}" width="48" height="${h.toFixed(0)}" rx="8" fill="url(#bar)" opacity="${(0.55 + rand() * 0.45).toFixed(2)}"/>`;
+  const font = "font-family=\"Segoe UI, Helvetica Neue, Arial, sans-serif\"";
+  // Moon and sun each pull their own tide; together they make the uneven curve.
+  const level = (hour) => 1.62 + 1.06 * Math.cos(((hour - 5.3) / 12.4206) * 2 * Math.PI) + 0.34 * Math.cos(((hour - 6.1) / 12) * 2 * Math.PI) + 0.09 * Math.cos(((hour - 2) / 23.93) * 2 * Math.PI);
+  const clock = (hour) => {
+    const minutes = Math.round((((hour % 24) + 24) % 24) * 60) % 1440;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  };
+  const turns = [];
+  for (let hour = -1; hour < 24 * 7; hour += 0.05) {
+    const [a, b, c] = [level(hour - 0.05), level(hour), level(hour + 0.05)];
+    if ((b > a && b >= c) || (b < a && b <= c)) turns.push({ hour, high: b > a, height: b });
   }
-  let rows = "";
-  for (let i = 0; i < 7; i++) {
-    rows += `<rect x="150" y="${330 + i * 62}" width="${(150 + rand() * 130).toFixed(0)}" height="14" rx="7" fill="#cdd3e1"/><circle cx="118" cy="${337 + i * 62}" r="11" fill="${i === 1 ? "#e11d48" : "#dfe3ee"}"/>`;
-  }
-  let cards = "";
-  for (let i = 0; i < 3; i++) {
-    cards += `<g transform="translate(${540 + i * 318} 210)"><rect width="290" height="150" rx="18" fill="#fff" stroke="#e6e9f2"/><rect x="24" y="26" width="90" height="12" rx="6" fill="#c3c9d9"/><rect x="24" y="62" width="${(120 + rand() * 90).toFixed(0)}" height="30" rx="8" fill="#1d2233"/><rect x="24" y="112" width="60" height="12" rx="6" fill="${i === 0 ? "#10b981" : i === 1 ? "#e11d48" : "#f59e0b"}"/></g>`;
-  }
+  const box = { x: 110, y: 300, w: 1380, h: 330 };
+  const px = (hour) => box.x + (hour / 24) * box.w;
+  const py = (height) => box.y + box.h - ((height + 0.2) / 3.8) * box.h;
+  const curve = Array.from({ length: 241 }, (_, i) => `${px(i / 10).toFixed(1)} ${py(level(i / 10)).toFixed(1)}`).join(" L");
+  const today = turns.filter(({ hour }) => hour >= 0 && hour < 24);
+  const hours = Array.from({ length: 9 }, (_, i) => i * 3)
+    .map((hour) => `<path d="M${px(hour)} ${box.y}V${box.y + box.h}" stroke="#d5dee6" stroke-width="2"/><text x="${px(hour)}" y="${box.y + box.h + 40}" text-anchor="middle" font-size="24" fill="#51606e">${String(hour).padStart(2, "0")}</text>`)
+    .join("");
+  const marks = today
+    .map(({ hour, high, height }) => {
+      const y = py(height);
+      return `<circle cx="${px(hour).toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="#15324b" stroke-width="5"/><text x="${px(hour).toFixed(1)}" y="${(high ? y - 48 : y - 58).toFixed(1)}" text-anchor="middle" font-size="28" font-weight="700" fill="#15324b">${clock(hour)}</text><text x="${px(hour).toFixed(1)}" y="${(high ? y - 20 : y - 28).toFixed(1)}" text-anchor="middle" font-size="24" fill="#15324b">${height.toFixed(1)} m</text>`;
+    })
+    .join("");
+  const days = ["Sunday 8", "Monday 9", "Tuesday 10", "Wednesday 11", "Thursday 12"];
+  const table = days
+    .map((day, index) => {
+      const y = 794 + index * 46;
+      const list = turns.filter(({ hour }) => hour >= (index + 1) * 24 && hour < (index + 2) * 24);
+      const cells = list
+        .slice(0, 4)
+        .map(({ hour, high, height }, i) => `<text x="${470 + i * 262}" y="${y}" font-size="26" fill="${high ? "#15324b" : "#51606e"}" font-weight="${high ? 700 : 400}">${clock(hour)}</text><text x="${560 + i * 262}" y="${y}" font-size="26" fill="#51606e">${height.toFixed(1)} m</text>`)
+        .join("");
+      return `${index % 2 ? "" : `<path d="M80 ${y - 34}h1440v48H80z" fill="#eaf0f5"/>`}<text x="110" y="${y}" font-size="26" fill="#15324b">${day} March</text>${cells}`;
+    })
+    .join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-  <defs>
-    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
-    <linearGradient id="win" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4f6fb"/></linearGradient>
-    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur in="SourceAlpha" stdDeviation="34"/><feOffset dy="30"/><feComponentTransfer><feFuncA type="linear" slope=".33"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <g filter="url(#shadow)">
-    <rect x="70" y="60" width="1460" height="930" rx="30" fill="url(#win)"/>
-    <path d="M70 90a30 30 0 0 1 30-30h1400a30 30 0 0 1 30 30v54H70z" fill="#eceff6"/>
-    <circle cx="112" cy="102" r="10" fill="#ff5f57"/><circle cx="146" cy="102" r="10" fill="#febc2e"/><circle cx="180" cy="102" r="10" fill="#28c840"/>
-    <rect x="560" y="84" width="480" height="36" rx="18" fill="#fff" stroke="#dfe3ee"/>
-    <rect x="70" y="144" width="400" height="846" fill="#f3f5fa"/>
-    <path d="M70 960V144h400v846H100a30 30 0 0 1-30-30z" fill="#f3f5fa"/>
-    <rect x="100" y="190" width="200" height="22" rx="11" fill="#1d2233"/>
-    <rect x="100" y="250" width="120" height="12" rx="6" fill="#aab1c4"/>
-    ${rows}
-    ${cards}
-    <rect x="540" y="400" width="926" height="400" rx="18" fill="#fff" stroke="#e6e9f2"/>
-    ${bars}
-    <path d="M572 640 C 700 520, 780 700, 900 560 S 1120 470, 1230 540 S 1380 430, 1440 470" fill="none" stroke="url(#line)" stroke-width="7" stroke-linecap="round"/>
-    <rect x="540" y="830" width="450" height="120" rx="18" fill="#fff" stroke="#e6e9f2"/>
-    <rect x="1016" y="830" width="450" height="120" rx="18" fill="#1d2233"/>
-    <rect x="570" y="862" width="200" height="14" rx="7" fill="#c3c9d9"/><rect x="570" y="896" width="320" height="14" rx="7" fill="#e3e7f0"/>
-    <rect x="1046" y="862" width="160" height="14" rx="7" fill="#5b6378"/><rect x="1046" y="896" width="280" height="22" rx="11" fill="#fb7185"/>
+  <defs><clipPath id="sheet"><rect x="40" y="40" width="1520" height="1020" rx="36"/></clipPath></defs>
+  <g clip-path="url(#sheet)" ${font}>
+    <path d="M0 0h${W}v${H}H0z" fill="#f8fafc"/>
+    <path d="M0 0h${W}v196H0z" fill="#15324b"/>
+    <text x="110" y="146" font-size="60" font-weight="700" fill="#fff">Tides at Kabelsund</text>
+    <text x="1490" y="142" text-anchor="end" font-size="32" fill="#c7d8e6">Saturday 7 March 2026</text>
+    ${hours}
+    <path d="M${curve} L${px(24)} ${box.y + box.h} L${box.x} ${box.y + box.h}Z" fill="#3b7fb0"/>
+    <path d="M${curve}" fill="none" stroke="#15324b" stroke-width="6"/>
+    <path d="M${px(14.3)} ${box.y - 40}V${box.y + box.h}" stroke="#d2331f" stroke-width="5"/>
+    <path d="M${px(14.3) - 62} ${box.y - 76}h124v44h-124z" fill="#d2331f"/><text x="${px(14.3)}" y="${box.y - 45}" text-anchor="middle" font-size="26" font-weight="700" fill="#fff">Now</text>
+    ${marks}
+    <text x="110" y="738" font-size="30" font-weight="700" fill="#15324b">The next five days</text>
+    ${table}
+    <path d="M0 1006h${W}v${H - 1006}H0z" fill="#f4c13d"/>
+    <text x="110" y="1043" font-size="25" fill="#3a2b00">Boats at the inner pier fall dry below 0.4 m. Yes, yours too.</text>
   </g>
 </svg>`;
-  const out = path.join(samples, "app-window.png");
-  await sharp(Buffer.from(svg)).png({ compressionLevel: 6 }).toFile(out);
-  console.log("wrote", path.relative(root, out));
+  const file = path.join(samples, "tide-table.png");
+  wrote(file, (await sharp(Buffer.from(svg)).png({ compressionLevel: 6 }).toFile(file)).size);
 }
 
-// 3. A generative vector poster (SVG) -----------------------------------------------------
+// 3. A shoal, in which one fish has other plans (SVG) ----------------------------------------
 {
-  const rand = rng(99);
+  const rand = random(12);
   const S = 1200;
-  const N = 44;
-  const cell = S / N;
-  const palette = ["#e11d48", "#fb7185", "#fda4af", "#1d2233", "#f59e0b", "#0ea5e9"];
-  let dots = "";
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const cx = (x + 0.5) * cell;
-      const cy = (y + 0.5) * cell;
-      const wave = Math.sin(x / 5.2) * Math.cos(y / 4.1) + Math.sin((x + y) / 7.3);
-      const r = Math.max(1.2, (0.5 + 0.5 * Math.sin(wave * 2.2 + rand() * 0.4)) * cell * 0.48);
-      const c = palette[Math.min(palette.length - 1, Math.floor(((wave + 2) / 4) * palette.length + rand() * 0.9))];
-      dots += `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${r.toFixed(2)}" fill="${c}"/>\n`;
+  const colours = ["#d2331f", "#f8fafc", "#f4c13d", "#7fb0d3", "#d2331f", "#f8fafc"];
+  const n = (value) => String(Math.round(value * 10) / 10);
+  const fish = (x, y, size, colour, turn, back) => {
+    const l = size;
+    const h = size * 0.3;
+    const stripes = Array.from({ length: 4 }, (_, i) => `M${n(-l * 0.16 + i * l * 0.12)} ${n(-h * (0.86 - i * 0.12))}Q${n(-l * 0.1 + i * l * 0.12)} 0 ${n(-l * 0.16 + i * l * 0.12)} ${n(h * (0.86 - i * 0.12))}`).join("");
+    const scales = Array.from({ length: 5 }, (_, i) => `M${n(l * 0.02 + i * l * 0.07)} ${n(-h * 0.36)}q${n(l * 0.035)} ${n(h * 0.2)} 0 ${n(h * 0.4)}m0 ${n(-h * 0.02)}q${n(l * 0.035)} ${n(h * 0.2)} 0 ${n(h * 0.4)}`).join("");
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)})${back ? " scale(-1 1)" : ""}">
+<path fill="${colour}" d="M${n(-l * 0.5)} 0C${n(-l * 0.34)} ${n(-h * 1.15)} ${n(l * 0.12)} ${n(-h * 1.2)} ${n(l * 0.36)} ${n(-h * 0.12)}L${n(l * 0.54)} ${n(-h * 0.9)}Q${n(l * 0.47)} 0 ${n(l * 0.54)} ${n(h * 0.9)}L${n(l * 0.36)} ${n(h * 0.12)}C${n(l * 0.12)} ${n(h * 1.2)} ${n(-l * 0.34)} ${n(h * 1.15)} ${n(-l * 0.5)} 0Z"/>
+<path fill="none" stroke="#15324b" stroke-width="${n(size * 0.035)}" stroke-linecap="round" d="${stripes}${scales}"/>
+<circle cx="${n(-l * 0.33)}" cy="${n(-h * 0.24)}" r="${n(size * 0.045)}" fill="#15324b"/>
+</g>`;
+  };
+  let shoal = "";
+  const rows = 13;
+  const columns = 9;
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = -1; column <= columns; column += 1) {
+      const wave = Math.sin(row * 0.75 + column * 0.5);
+      const x = ((column + (row % 2 ? 0.5 : 0) + 0.25) / columns) * S;
+      const y = ((row + 0.5) / rows) * S + wave * 9;
+      const size = 104 + 13 * Math.sin(column * 0.8 - row * 0.5) + rand() * 6;
+      const other = row === 7 && column === 5;
+      shoal += `${fish(x, y, size, other ? "#f4c13d" : colours[Math.floor(rand() * (colours.length - 2)) + (rand() > 0.6 ? 2 : 0)], other ? 0 : wave * 9 + rand() * 4 - 2, other)}\n`;
     }
   }
-  // Drawn on a 1200 unit grid but sized 600 × 600, like most icons and illustrations exported for the web.
+  // Drawn on a 1200 unit grid but sized 600 × 600, like most illustrations exported for the web.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S / 2}" height="${S / 2}" viewBox="0 0 ${S} ${S}">
-<title>Halftone poster</title>
-<rect width="${S}" height="${S}" fill="#fff7f5"/>
-${dots}</svg>
+<title>Shoal</title>
+<path fill="#1f4a6b" d="M0 0h${S}v${S}H0z"/>
+${shoal}</svg>
 `;
-  const out = path.join(samples, "halftone-poster.svg");
-  await writeFile(out, svg);
-  console.log("wrote", path.relative(root, out));
-}
-
-// 4. Open Graph image ---------------------------------------------------------------------
-{
-  const rows = [
-    { name: "team-photo-min.webp", pct: 91, w: 9 },
-    { name: "screenshot-min.png", pct: 73, w: 27 },
-    { name: "logo-min.png", pct: 45, w: 55 },
-  ];
-  const font = "Segoe UI, Helvetica Neue, Arial, sans-serif";
-  const card = rows
-    .map((row, i) => {
-      const y = 184 + i * 104;
-      return `<text x="716" y="${y}" font-family="Consolas, Menlo, monospace" font-size="22" fill="#27272a">${row.name}</text>
-      <text x="1092" y="${y}" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="22" font-weight="700" fill="#047857">−${row.pct}%</text>
-      <rect x="716" y="${y + 18}" width="376" height="14" rx="7" fill="#f1f1f3"/>
-      <rect x="716" y="${y + 18}" width="${(376 * row.w) / 100}" height="14" rx="7" fill="#e11d48"/>`;
-    })
-    .join("\n");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <defs>
-    <pattern id="hatch" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.5" height="20" fill="#18181b" opacity=".06"/></pattern>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dy="14"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <rect width="1200" height="630" fill="#fffafa"/>
-  <rect width="1200" height="630" fill="url(#hatch)"/>
-  <g transform="translate(72 72) scale(2.25)">
-    <rect width="32" height="32" rx="8" fill="#e11d48"/><path d="M7 7.5h18M7 24.5h18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><rect x="9.5" y="11.5" width="13" height="9" rx="2" fill="#fff"/><path d="m11.5 18.5 3-3.4 2.3 2.4 1.5-1.5 2.2 2.5z" fill="#e11d48"/><circle cx="18.9" cy="14.2" r="1.1" fill="#e11d48"/>
-  </g>
-  <text x="164" y="124" font-family="${font}" font-size="40" font-weight="700" fill="#18181b">Image<tspan fill="#e11d48">Press</tspan></text>
-  <text font-family="${font}" font-size="68" font-weight="800" fill="#18181b" letter-spacing="-2">
-    <tspan x="72" y="268">Squeeze every</tspan>
-    <tspan x="72" y="346">image.</tspan>
-    <tspan x="72" y="424" fill="#e11d48">Keep every detail.</tspan>
-  </text>
-  <text x="72" y="490" font-family="${font}" font-size="24" fill="#52525b">Free batch image compressor, resizer and converter.</text>
-  <text x="72" y="526" font-family="${font}" font-size="24" fill="#52525b">Runs in your browser. Nothing is uploaded.</text>
-  <g filter="url(#shadow)"><rect x="680" y="112" width="448" height="342" rx="24" fill="#fff"/></g>
-  <rect x="680" y="112" width="448" height="342" rx="24" fill="none" stroke="#e4e4e7"/>
-  ${card}
-  <g font-family="${font}" font-size="21" font-weight="600" fill="#be123c">
-    <rect x="680" y="490" width="96" height="44" rx="22" fill="#ffe4e6"/><text x="728" y="519" text-anchor="middle">JPEG</text>
-    <rect x="788" y="490" width="88" height="44" rx="22" fill="#ffe4e6"/><text x="832" y="519" text-anchor="middle">PNG</text>
-    <rect x="888" y="490" width="100" height="44" rx="22" fill="#ffe4e6"/><text x="938" y="519" text-anchor="middle">WebP</text>
-    <rect x="1000" y="490" width="92" height="44" rx="22" fill="#ffe4e6"/><text x="1046" y="519" text-anchor="middle">AVIF</text>
-  </g>
-</svg>`;
-  const out = path.join(root, "public", "og.png");
-  await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true, quality: 90 }).toFile(out);
-  console.log("wrote", path.relative(root, out));
+  const file = path.join(samples, "shoal-poster.svg");
+  await writeFile(file, svg);
+  wrote(file, svg.length);
 }

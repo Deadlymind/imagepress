@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { exportList, type Finished } from "./export";
+import { fillPattern, type NameFacts, safeStem, uniqueNames, unknownTokens } from "./naming";
+import { DEFAULT_SETTINGS } from "./settings";
+import type { ProcessOutput } from "./types";
+
+const facts: NameFacts = { original: "fjord-cabins.jpg", number: 7, count: 120, width: 1200, height: 800, quality: 71, format: "webp", date: "2026-12-22", taken: "2026-03-07" };
+
+describe("file names", () => {
+  it("fills every token", () => {
+    expect(fillPattern("{name}-{width}x{height}-q{quality}", facts)).toBe("fjord-cabins-1200x800-q71");
+    expect(fillPattern("{taken} {number} {format}", facts)).toBe("2026-03-07 007 webp");
+    expect(fillPattern("{date}-{number}", { ...facts, count: 3, number: 2, taken: null })).toBe("2026-12-22-02");
+    expect(fillPattern("{taken}", { ...facts, taken: null })).toBe("2026-12-22");
+  });
+
+  it("leaves unknown tokens and reports them", () => {
+    expect(fillPattern("{name}-{hight}", facts)).toBe("fjord-cabins-{hight}");
+    expect(unknownTokens("{name}-{hight}")).toEqual(["hight"]);
+  });
+
+  it("writes names that every system takes", () => {
+    expect(safeStem('a/b\\c:d*e?"f"<g>|h')).toBe("a-b-c-d-e-f-g-h");
+    expect(safeStem("CON")).toBe("_CON");
+    expect(safeStem("nul.txt")).toBe("_nul.txt");
+    expect(safeStem("  ..secret.. ")).toBe("secret");
+    expect(safeStem("...")).toBe("image");
+    expect([...safeStem("🐟".repeat(300))]).toHaveLength(120);
+  });
+
+  it("falls back to the old name when a pattern comes out empty", () => {
+    expect(fillPattern(" . ", facts)).toBe("fjord-cabins");
+  });
+
+  it("numbers repeats without hitting a name that exists", () => {
+    expect(uniqueNames(["a.jpg", "A.jpg", "a (2).jpg", "a.jpg"])).toEqual(["a.jpg", "A (3).jpg", "a (2).jpg", "a (4).jpg"]);
+  });
+});
+
+describe("the list of files to save", () => {
+  const blob = (size: number) => new Blob([new Uint8Array(size)]);
+  const output = (change: Partial<ProcessOutput> = {}): ProcessOutput => ({
+    blob: blob(10),
+    width: 1200,
+    height: 800,
+    format: "webp",
+    quality: 71,
+    colors: null,
+    goalMet: true,
+    score: 98.8,
+    keptOriginal: false,
+    widths: [],
+    fallback: null,
+    before: null,
+    after: null,
+    thumb: null,
+    srcWidth: 2400,
+    srcHeight: 1600,
+    ...change,
+  });
+  const photo = (change?: Partial<ProcessOutput>, original = "fjord-cabins.jpg"): Finished => ({ output: output(change), original });
+
+  it("names one file per image", () => {
+    const list = exportList([photo(), photo()], "{name}-min", DEFAULT_SETTINGS.widths, "2026-12-22");
+    expect(list.files.map((file) => file.name)).toEqual(["fjord-cabins-min.webp", "fjord-cabins-min (2).webp"]);
+    expect(list.markup).toEqual([]);
+  });
+
+  it("adds every width, the fallback and the markup", () => {
+    const widths = [480, 1200].map((width) => ({ blob: blob(width), width, height: Math.round((width * 2) / 3), format: "webp" as const }));
+    const fallback = { blob: blob(3), width: 800, height: 533, format: "jpeg" as const };
+    const list = exportList([photo({ widths, fallback })], "{name}", { ...DEFAULT_SETTINGS.widths, on: true, shown: 800 }, "2026-12-22");
+    expect(list.files.map((file) => file.name)).toEqual(["fjord-cabins-480w.webp", "fjord-cabins-1200w.webp", "fjord-cabins-800w.jpg"]);
+    expect(list.markup[0]).toContain("fjord-cabins-480w.webp 480w");
+    expect(list.names).toEqual(["fjord-cabins.webp"]);
+  });
+});

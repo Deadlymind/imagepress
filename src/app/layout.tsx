@@ -1,58 +1,51 @@
-import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
-import { ThemeProvider } from "@/components/site/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Anybody, Hanken_Grotesk } from "next/font/google";
+import { Beam } from "@/components/shell/beam";
+import { Foot } from "@/components/shell/foot";
+import { Shell } from "@/components/shell/shell";
+import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
+import { LanguageRuntime } from "./language";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+const display = Anybody({ variable: "--font-display", subsets: ["latin"], axes: ["wdth"], display: "swap" });
+const text = Hanken_Grotesk({ variable: "--font-text", subsets: ["latin"], display: "swap" });
+
+const title = `${siteConfig.name} — ${siteConfig.tagline}`;
+const card = { url: "/social/en.png", width: 1200, height: 630, alt: title };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
-  title: {
-    default: `${siteConfig.name} — ${siteConfig.tagline}`,
-    template: `%s · ${siteConfig.name}`,
-  },
+  title: { default: title, template: `%s · ${siteConfig.name}` },
   description: siteConfig.description,
   keywords: siteConfig.keywords,
   applicationName: siteConfig.name,
   alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "ImagePress — free batch image compressor, resizer and converter" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    images: ["/og.png"],
-  },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph: { type: "website", siteName: siteConfig.name, title, description: siteConfig.description, url: "/", images: [card] },
+  twitter: { card: "summary_large_image", title, description: siteConfig.description, images: [card.url] },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#36424f" },
+    { media: "(prefers-color-scheme: dark)", color: "#2c3743" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="bottom-right" richColors closeButton />
-        </ThemeProvider>
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${text.variable}`}>
+      <body>
+        <Arrive />
+        <Shell>
+          <Beam />
+          <main id="content" tabIndex={-1}>
+            {children}
+          </main>
+          <Foot />
+        </Shell>
         <LanguageRuntime />
       </body>
     </html>

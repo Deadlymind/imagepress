@@ -1,3 +1,5 @@
+import type { Contents } from "./contents";
+
 /** Formats ImagePress can read. */
 export type SourceFormat = "jpeg" | "png" | "webp" | "avif" | "gif" | "bmp" | "svg";
 
@@ -5,11 +7,15 @@ export type SourceFormat = "jpeg" | "png" | "webp" | "avif" | "gif" | "bmp" | "s
 export type OutputFormat = "jpeg" | "png" | "webp" | "avif";
 
 export type FormatChoice = OutputFormat | "original";
-export type CompressionMode = "quality" | "target";
+/**
+ * How the weight of an image is decided: by a fixed encoder quality, by the lowest quality that still
+ * looks the same, or by a size the file has to fit in.
+ */
+export type CompressionMode = "quality" | "look" | "target";
+/** How close to the original "looks the same" has to be. */
+export type LookLevel = "strict" | "normal" | "loose";
 export type ResizeMode = "none" | "max" | "percent" | "exact";
 export type FitMode = "contain" | "cover" | "stretch";
-export type NamingMode = "suffix" | "prefix" | "none";
-export type PresetId = "web" | "email" | "social" | "thumbnail";
 
 export interface ResizeSettings {
   mode: ResizeMode;
@@ -28,13 +34,26 @@ export interface ResizeSettings {
   upscale: boolean;
 }
 
+/** Several widths of every image, for pages that adapt to the screen. */
+export interface WidthSettings {
+  on: boolean;
+  /** Wanted widths in pixels. Images are never enlarged to reach one. */
+  list: number[];
+  /** The widest the image is ever shown on the page, in CSS pixels. */
+  shown: number;
+  /** Add a JPEG or PNG for browsers that do not know the chosen format. */
+  fallback: boolean;
+}
+
 /** Everything that changes the encoded bytes. Changing any of these re-runs the batch. */
 export interface EncodeSettings {
   format: FormatChoice;
   mode: CompressionMode;
   /** 1–100. Used in "quality" mode. */
   quality: number;
-  /** Target size in kilobytes. Used in "target" mode. */
+  /** Used in "look" mode. */
+  look: LookLevel;
+  /** Target size in kilobytes of 1000 bytes. Used in "target" mode. */
   targetKB: number;
   /** In "target" mode, shrink dimensions when quality alone cannot reach the target. */
   targetAllowResize: boolean;
@@ -43,18 +62,23 @@ export interface EncodeSettings {
   resize: ResizeSettings;
   /** Hex colour used behind transparent pixels when the output has no alpha channel. */
   background: string;
-}
-
-export interface NamingSettings {
-  mode: NamingMode;
-  text: string;
+  widths: WidthSettings;
 }
 
 export interface Settings extends EncodeSettings {
-  naming: NamingSettings;
-  preset: PresetId | "custom";
-  /** Re-run the batch automatically when a setting changes. */
+  /** File name with tokens, such as "{name}-{width}". */
+  pattern: string;
+  /** The recipe that was applied last, or null once a setting was changed by hand. */
+  recipe: string | null;
+  /** Press again by itself when a setting changes. */
   live: boolean;
+  /** Keep the batch on this device for the next visit. */
+  keep: boolean;
+}
+
+/** A setting that holds for one image only. */
+export interface OwnSettings {
+  quality: number;
 }
 
 export interface EncoderSupport {
@@ -78,6 +102,14 @@ export interface RenderPlan {
   dh: number;
 }
 
+/** One more file made from the same image. */
+export interface Variant {
+  blob: Blob;
+  width: number;
+  height: number;
+  format: OutputFormat;
+}
+
 export interface ProcessOutput {
   blob: Blob;
   width: number;
@@ -87,10 +119,18 @@ export interface ProcessOutput {
   quality: number | null;
   /** Palette size for reduced-colour PNG, otherwise `null`. */
   colors: number | null;
-  /** `true`/`false` in target-size mode, `null` otherwise. */
-  targetMet: boolean | null;
-  /** The source bytes were returned because re-encoding would not have made the file smaller. */
+  /** Whether the wanted size or the wanted look was reached; `null` when none was wanted. */
+  goalMet: boolean | null;
+  /** How alike the result looks, 0 to 100. `null` when this browser could not measure it. */
+  score: number | null;
+  /** The picture was returned untouched, because pressing would not have made it lighter. */
   keptOriginal: boolean;
+  /** The responsive set, narrowest first. Empty unless it was asked for. */
+  widths: Variant[];
+  fallback: Variant | null;
+  /** What the file said besides the picture, and what the pressed file still says. */
+  before: Contents | null;
+  after: Contents | null;
   /** Small preview for the result list. */
   thumb: Blob | null;
   /** Dimensions of the decoded source image. */
@@ -116,23 +156,3 @@ export type WorkerResponse =
   | { type: "need-decode"; id: string }
   | { type: "done"; id: string; output: ProcessOutput }
   | { type: "error"; id: string; message: string };
-
-export type ItemStatus = "queued" | "processing" | "done" | "error" | "cancelled";
-
-export interface BatchItem {
-  id: string;
-  file: File;
-  name: string;
-  sourceFormat: SourceFormat;
-  status: ItemStatus;
-  /** 0–1 while processing. */
-  progress: number;
-  error?: string;
-  output?: ProcessOutput;
-  /** Object URL of `output.blob`. */
-  url?: string;
-  /** Object URL of `output.thumb`. */
-  thumbUrl?: string;
-  /** Key of the encode settings that produced `output`. */
-  settingsKey?: string;
-}

@@ -5,6 +5,8 @@ import type { EncodeSettings, EncoderSupport, JobRequest, ProcessOutput, SourceF
 
 export interface PoolJob {
   id: string;
+  /** Names the settings, so that a late answer to earlier settings can be told apart. */
+  key: string;
   file: File;
   sourceFormat: SourceFormat;
   settings: EncodeSettings;
@@ -13,7 +15,7 @@ export interface PoolJob {
 export type PoolEvent =
   | { type: "start"; id: string }
   | { type: "progress"; id: string; progress: number }
-  | { type: "done"; id: string; output: ProcessOutput }
+  | { type: "done"; id: string; key: string; output: ProcessOutput }
   | { type: "error"; id: string; message: string }
   | { type: "cancelled"; id: string };
 
@@ -198,6 +200,10 @@ export class EncoderPool {
         void this.send(slot, job, true);
         return;
       case "done":
+        slot.job = null;
+        this.emit({ ...message, key: job.key });
+        this.pump();
+        return;
       case "error":
         slot.job = null;
         this.emit(message);
@@ -248,7 +254,7 @@ export class EncoderPool {
             breathe,
           },
         );
-        if (!current.cancelled) this.emit({ type: "done", id: job.id, output });
+        if (!current.cancelled) this.emit({ type: "done", id: job.id, key: job.key, output });
       } catch (error) {
         if (!current.cancelled && !(error instanceof CancelledError)) {
           this.emit({ type: "error", id: job.id, message: error instanceof Error ? error.message : "This image could not be processed." });

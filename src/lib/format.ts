@@ -29,15 +29,21 @@ export function formatSize(value: number, unit: keyof typeof units, digits = 0, 
   return format.format(value);
 }
 
-/** Formats a byte count the way file managers do: 1 KB = 1024 bytes. */
+/** Formats a byte count. 1 KB is 1000 bytes, as on the packaging of every disk and in the size limits of most websites. */
 export function formatBytes(bytes: number, lang = locale()): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
-  if (bytes < 1024) return formatSize(bytes, "B", 0, lang);
-  const kb = bytes / 1024;
-  if (kb < 1024) return formatSize(kb, "KB", kb < 10 ? 1 : 0, lang);
-  const mb = kb / 1024;
-  if (mb < 1024) return formatSize(mb, "MB", mb < 10 ? 2 : 1, lang);
-  return formatSize(mb / 1024, "GB", 2, lang);
+  if (bytes < 1000) return formatSize(bytes, "B", 0, lang);
+  const kb = bytes / 1000;
+  // 999.6 KB would be printed as "1000 KB".
+  if (kb < 999.5) return formatSize(kb, "KB", kb < 9.95 ? 1 : 0, lang);
+  const mb = kb / 1000;
+  if (mb < 999.5) return formatSize(mb, "MB", mb < 9.995 ? 2 : 1, lang);
+  return formatSize(mb / 1000, "GB", 2, lang);
+}
+
+/** A similarity score with one decimal, "98.8". Only a perfect copy gets a plain "100". */
+export function formatScore(score: number, lang = locale()): string {
+  return score >= 100 ? "100" : score.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 /** Share of the original size that was removed, as a whole percentage. Negative when the file grew. */

@@ -1,0 +1,271 @@
+/**
+ * The files on the dock and everything made from them. It lives outside React: the list and the
+ * settings are a document that can be undone, while files, encoder jobs and results stay here.
+ *
+ * Results are kept per image and per setting, so undoing a change shows the earlier result at once.
+ */
+import { EncoderPool, type PoolEvent, type PoolJob } from "../image/pool";
+import { encodeKey, encodeSettingsOf } from "../image/settings";
+import { detectEncoderSupport } from "../image/support";
+import type { EncodeSettings, EncoderSupport, OwnSettings, ProcessOutput, SourceFormat } from "../image/types";
+
+export interface DockItem {
+  id: string;
+  /** Settings that hold for this image only. */
+  own?: OwnSettings;
+}
+
+export interface Source {
+  file: File;
+  format: SourceFormat;
+}
+
+export interface Result {
+  key: string;
+  output: ProcessOutput;
+}
+
+export type RowStatus = "waiting" | "working" | "done" | "failed" | "stopped";
+
+export interface Row {
+  status: RowStatus;
+  /** 0 to 1 while working. */
+  progress: number;
+  /** The newest result, also while a newer one is being made. */
+  result: Result | null;
+  /** The result was made with other settings than the current ones. */
+  stale: boolean;
+  /** In English, because it can come from the worker. */
+  error?: string;
+}
+
+/** What the store needs from an encoder. */
+export interface Encoder {
+  enqueue(job: PoolJob): void;
+  cancel(id: string, silent?: boolean): void;
+  cancelAll(): void;
+  dispose(): void;
+}
+export type OpenEncoder = (hear: (event: PoolEvent) => void) => Promise<{ encoder: Encoder; support: EncoderSupport }>;
+
+const openPool: OpenEncoder = async (hear) => {
+  const support = await detectEncoderSupport();
+  return { encoder: new EncoderPool(support, hear), support };
+};
+
+interface Entry {
+  source: Source;
+  own?: OwnSettings;
+  row: Row;
+  /** What the image should become. */
+  key: string;
+  settings: EncodeSettings;
+  /** Finished results, the newest last. */
+  results: Result[];
+  /** Object URLs made on demand, by blob. */
+  urls: Map<Blob, string>;
+}
+
+const FRESH: Row = { status: "waiting", progress: 0, result: null, stale: false };
+/** Results kept per image, for undo. */
+const MOST_RESULTS = 3;
+/** Images that were taken off the dock keep their results until so many others have followed. */
+const MOST_REMOVED = 12;
+
+export class DockStore {
+  private readonly entries = new Map<string, Entry>();
+  private readonly listeners = new Set<() => void>();
+  private readonly removed: string[] = [];
+  private onDock = new Set<string>();
+  private support: EncoderSupport | null = null;
+  private pool: Promise<Encoder> | null = null;
+  private count = 0;
+
+  /** Changes with every new status or result, but not with progress. For whoever watches the whole dock. */
+  version = 0;
+
+  constructor(private readonly open: OpenEncoder = openPool) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private tell(news = true): void {
+    if (news) this.version += 1;
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Takes a file in and gives it an id. Nothing is pressed before the id is on the list. */
+  take(source: Source, id?: string): string {
+    this.count += 1;
+    const name = id ?? `${Date.now().toString(36)}-${this.count}`;
+    this.entries.set(name, { source, row: FRESH, key: "", settings: {} as EncodeSettings, results: [], urls: new Map() });
+    return name;
+  }
+
+  source = (id: string): Source | undefined => this.entries.get(id)?.source;
+  row = (id: string): Row => this.entries.get(id)?.row ?? FRESH;
+
+  /** An address for a picture that belongs to this image. It is given back together with the picture. */
+  url(id: string, blob: Blob | null | undefined): string | undefined {
+    const entry = this.entries.get(id);
+    if (!entry || !blob) return undefined;
+    let url = entry.urls.get(blob);
+    if (!url) {
+      url = URL.createObjectURL(blob);
+      entry.urls.set(blob, url);
+    }
+    return url;
+  }
+
+  private forget(entry: Entry, blobs: readonly (Blob | null)[]): void {
+    for (const blob of blobs) {
+      const url = blob && entry.urls.get(blob);
+      if (!url) continue;
+      URL.revokeObjectURL(url);
+      entry.urls.delete(blob);
+    }
+  }
+
+  private set(id: string, change: Partial<Row>): void {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    entry.row = { ...entry.row, ...change };
+    this.tell(change.status !== undefined);
+  }
+
+  private encoder(): Promise<Encoder> {
+    this.pool ??= this.open(this.hear).then(({ encoder, support }) => {
+      this.support = support;
+      this.tell();
+      return encoder;
+    });
+    return this.pool;
+  }
+
+  private readonly hear = (event: PoolEvent): void => {
+    const entry = this.entries.get(event.id);
+    if (!entry) return;
+    if (event.type === "start") this.set(event.id, { status: "working", progress: 0.05 });
+    else if (event.type === "progress") this.set(event.id, { progress: event.progress });
+    else if (event.type === "error") this.set(event.id, { status: "failed", progress: 0, error: event.message });
+    else if (event.type === "cancelled") this.set(event.id, { status: "stopped", progress: 0 });
+    else {
+      if (event.key !== entry.key) return;
+      const result: Result = { key: event.key, output: event.output };
+      entry.results.push(result);
+      while (entry.results.length > MOST_RESULTS) {
+        const [oldest] = entry.results.splice(0, 1);
+        this.forget(entry, [oldest.output.blob, oldest.output.thumb]);
+      }
+      this.set(event.id, { status: "done", progress: 1, result, stale: false, error: undefined });
+    }
+  };
+
+  /**
+   * Brings the results in line with the list and the settings: starts what is missing, shows what
+   * was made before, and stops what nobody needs any more.
+   *
+   * With `onlyNew`, images that already have a result keep it, marked as made with old settings.
+   */
+  want(list: readonly DockItem[], settings: EncodeSettings, onlyNew = false): void {
+    const now = new Set(list.map(({ id }) => id));
+    for (const id of this.onDock) if (!now.has(id)) this.leave(id);
+    this.onDock = now;
+    let changed = false;
+    for (const { id, own } of list) {
+      const entry = this.entries.get(id);
+      if (!entry) continue;
+      const at = this.removed.indexOf(id);
+      if (at >= 0) this.removed.splice(at, 1);
+      const wanted = encodeSettingsOf(settings, own);
+      const key = encodeKey(wanted);
+      // A setting for this image alone was asked for by hand, so it never waits.
+      const byHand = own?.quality !== entry.own?.quality;
+      entry.own = own;
+      if (key !== entry.key && !(onlyNew && entry.key && !byHand)) {
+        this.start(id, entry, wanted, key);
+        changed = true;
+        continue;
+      }
+      // The mark for old settings comes and goes with the settings.
+      const stale = entry.row.result !== null && entry.row.result.key !== key;
+      if (stale !== entry.row.stale) {
+        entry.row = { ...entry.row, stale };
+        changed = true;
+      }
+    }
+    if (changed) this.tell();
+  }
+
+  private start(id: string, entry: Entry, settings: EncodeSettings, key: string): void {
+    entry.key = key;
+    entry.settings = settings;
+    const known = entry.results.find((result) => result.key === key);
+    if (known) {
+      entry.results = [...entry.results.filter((result) => result !== known), known];
+      entry.row = { status: "done", progress: 1, result: known, stale: false };
+      void this.pool?.then((pool) => pool.cancel(id, true));
+      return;
+    }
+    entry.row = { status: "waiting", progress: 0, result: entry.row.result, stale: entry.row.result !== null };
+    void this.encoder().then((pool) => {
+      // Meanwhile the image may be gone, or its settings changed once more.
+      if (!this.onDock.has(id) || entry.key !== key || entry.row.status !== "waiting") return;
+      pool.enqueue({ id, key, file: entry.source.file, sourceFormat: entry.source.format, settings });
+    });
+  }
+
+  private leave(id: string): void {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    void this.pool?.then((pool) => {
+      if (!this.onDock.has(id)) pool.cancel(id, true);
+    });
+    // Should it come back, it starts again unless its result is still here.
+    entry.key = "";
+    this.removed.push(id);
+    while (this.removed.length > MOST_REMOVED) {
+      const old = this.entries.get(this.removed.shift() as string);
+      if (!old) continue;
+      this.forget(old, [...old.urls.keys()]);
+      old.results = [];
+      old.row = FRESH;
+    }
+  }
+
+  retry(id: string): void {
+    const entry = this.entries.get(id);
+    if (!entry || entry.row.status === "working" || entry.row.status === "waiting") return;
+    this.start(id, entry, entry.settings, entry.key);
+    this.tell();
+  }
+
+  stop(id: string): void {
+    void this.pool?.then((pool) => pool.cancel(id));
+  }
+
+  stopAll(): void {
+    void this.pool?.then((pool) => pool.cancelAll());
+  }
+
+  /** What this browser can write, once it has been found out. */
+  get writes(): EncoderSupport | null {
+    return this.support;
+  }
+
+  close(): void {
+    void this.pool?.then((pool) => pool.dispose());
+    this.pool = null;
+    for (const entry of this.entries.values()) {
+      this.forget(entry, [...entry.urls.keys()]);
+      // An editor that opens again (React does so while developing) starts from the files.
+      entry.key = "";
+      entry.row = entry.results.length ? entry.row : FRESH;
+    }
+    this.onDock = new Set();
+  }
+}

@@ -1,0 +1,74 @@
+/*
+  Steel, and one red. Red always means force or weight: the rams and the grip of the press, the main
+  button, and the bar that shows what an image weighs now.
+*/
+@property --wdth {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 120;
+}
+
+:root {
+  color-scheme: light;
+  --ground: #e6eaee;
+  --sheet: #ffffff;
+  --well: #f1f4f6;
+  --ink: #131a22;
+  --muted: #55606c;
+  --line: #c5cdd5;
+  --edge: #6f7c89;
+
+  --steel: #36424f;
+  --steel-line: #55636f;
+  --steel-deep: #29333d;
+  --on-steel: #ffffff;
+  --on-steel-muted: #c3ccd5;
+
+  --red: #d9301f;
+  --red-down: #b5230f;
+  --red-text: #b5230f;
+  --on-red: #ffffff;
+  /* What an image weighed before. After is always red. */
+  --before: #76838f;
+
+  --focus: var(--ink);
+  --display: var(--font-display), var(--font-text), "Arial Narrow", sans-serif;
+  --text: var(--font-text), system-ui, sans-serif;
+
+  --side: clamp(16px, 3.2vw, 48px);
+  --page: 1360px;
+  --beam: 64px;
+
+  --k-paper: var(--sheet);
+  --k-ink: var(--ink);
+  --k-muted: var(--muted);
+  --k-line: var(--line);
+  --k-accent: var(--red);
+  --k-on-accent: var(--on-red);
+  --k-radius: 4px;
+  --k-font: var(--text);
+  --k-display: var(--display);
+}
+
+.dark {
+  color-scheme: dark;
+  --ground: #12171d;
+  --sheet: #1c232b;
+  --well: #151b21;
+  --ink: #e8edf2;
+  --muted: #9aa6b3;
+  --line: #2e3843;
+  --edge: #748290;
+
+  --steel: #2c3743;
+  --steel-line: #465462;
+  --steel-deep: #1f2831;
+  --on-steel: #f2f5f8;
+  --on-steel-muted: #b3bec9;
+
+  --red: #ff6a55;
+  --red-down: #ff8876;
+  --red-text: #ff7d6a;
+  --on-red: #12171d;
+  --before: #74818e;
+}
