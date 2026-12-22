@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { colourCount, formatBytes, formatScore } from "@/lib/format";
@@ -100,6 +101,9 @@ export function Contest() {
                 </label>
               ))}
             </fieldset>
+            <p className="contest-door">
+              <Link href="/compress/?sample=1&format=best">Let the compressor find the best format for each image</Link>
+            </p>
           </div>
           <div>
             <ul className="lanes" aria-label={t("Weight in each format")}>

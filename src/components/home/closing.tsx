@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { ACCEPT_ATTR } from "@/lib/image/formats";
+import { useEffect, useState } from "react";
+import { usePicker } from "@/components/shell/use-images";
 import { closePress } from "@/lib/image/press-once";
 import { detectEncoderSupport } from "@/lib/image/support";
 import type { EncoderSupport } from "@/lib/image/types";
@@ -11,7 +11,10 @@ import { setPendingFiles } from "@/lib/pending-files";
 /** The plain facts, and the way in once more. */
 export function Closing() {
   const router = useRouter();
-  const field = useRef<HTMLInputElement>(null);
+  const { pick, pickFolder, folders, field } = usePicker((files) => {
+    setPendingFiles(files);
+    router.push("/compress/");
+  });
   const [support, setSupport] = useState<EncoderSupport | null>(null);
 
   useEffect(() => {
@@ -34,25 +37,19 @@ export function Closing() {
             Put a whole folder under it
           </h2>
           <div className="closing-doors">
-            <button type="button" className="btn btn-red btn-big" onClick={() => field.current?.click()}>
+            <button type="button" className="btn btn-red btn-big" onClick={pick}>
               Press your own images
             </button>
-            <Link href="/compress/">Look around with three samples first</Link>
+            {folders ? (
+              <button type="button" className="btn btn-big" onClick={pickFolder}>
+                Choose a folder
+              </button>
+            ) : null}
           </div>
-          <input
-            ref={field}
-            type="file"
-            hidden
-            multiple
-            accept={ACCEPT_ATTR}
-            aria-label="Press your own images"
-            onChange={(event) => {
-              const files = [...(event.currentTarget.files ?? [])];
-              if (!files.length) return;
-              setPendingFiles(files);
-              router.push("/compress/");
-            }}
-          />
+          <p className="closing-more">
+            <Link href="/compress/?sample=1">Look around with three samples first</Link>
+          </p>
+          {field}
         </div>
         <dl className="specs">
           <div>

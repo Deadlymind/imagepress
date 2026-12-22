@@ -6,6 +6,8 @@ export interface Arrival {
   samples: readonly SampleImage[] | null;
   /** The quality the plate stood at on the home page. */
   quality: number | null;
+  /** The home page says that the best format depends on the picture; its link asks for just that. */
+  best: boolean;
   /** Files are on their way from another Loadout app or from the share menu. */
   expecting: boolean;
 }
@@ -18,6 +20,7 @@ export function readArrival(search: string): Arrival {
   return {
     samples: asked === null ? null : one.length ? one : SAMPLES,
     quality: one.length && quality >= 1 && quality <= 100 ? quality : null,
+    best: query.get("format") === "best",
     expecting: query.has("receive") || query.has("shared"),
   };
 }
@@ -27,5 +30,6 @@ export function withoutWish(address: string): string {
   const url = new URL(address);
   url.searchParams.delete("sample");
   url.searchParams.delete("quality");
+  url.searchParams.delete("format");
   return url.href;
 }

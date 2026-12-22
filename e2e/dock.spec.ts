@@ -1,7 +1,9 @@
 // The finer points of the dock: what comes in, what is asked for, and what goes out.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { gif, webp } from "../src/lib/image/fixtures";
 import { png, type Sample, samples } from "./samples";
 import { settle, shoot, watch } from "./site";
 
@@ -22,6 +24,9 @@ const sizeOf = (bytes: Buffer) => {
   throw new Error("No size");
 };
 
+/** The chunks of a WebP file that hold the picture itself, without the header of the file. */
+const pictureIn = (file: Buffer) => [...file.subarray(12)];
+
 /** Two small pictures with enough in them that quality matters. */
 const harbour = () => png(720, 480, (x, y) => [128 + 90 * Math.sin(x / 9 + y / 31), 120 + 80 * Math.sin(y / 7), 150 + 60 * Math.cos((x + y) / 13), 255], "harbour.png");
 const lamp = () => png(400, 600, (x, y) => [255 - Math.hypot(x - 200, y - 200) / 2, 180 + 40 * Math.sin(y / 5), 70 + (x * y) % 40, x < 40 ? 0 : 255], "lamp.png");
@@ -37,6 +42,10 @@ async function open(page: Page): Promise<string[]> {
   return problems;
 }
 const names = (page: Page) => page.locator(".row-words strong").allTextContents();
+const weightsOf = (page: Page, where: string) => page.locator(`${where} [data-weight]`).evaluateAll((all) => all.map((one) => Number((one as HTMLElement).dataset.weight)));
+/** What a file is, by its first bytes. */
+const kindOf = (bytes: Buffer) => (bytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "jpg" : bytes.subarray(1, 4).toString() === "PNG" ? "png" : bytes.subarray(8, 12).toString() === "WEBP" ? "webp" : "unknown");
+const endingOf = (name: string) => name.slice(name.lastIndexOf(".") + 1);
 
 test("own images take the place of the samples, and come back after a reload", async ({ page }) => {
   const problems = await open(page);
@@ -132,6 +141,117 @@ test("converts, resizes and names files as asked", async ({ page }) => {
   for (const file of files) expect(sizeOf(file.bytes)).toEqual([300, 200]);
 });
 
+test("finds the best format for each image", async ({ page }) => {
+  test.setTimeout(150_000);
+  // The link of the home page: the samples, each in the format that suits it.
+  await page.goto("/compress/?sample=1&format=best");
+  await pressed(page, 3);
+  expect(new URL(page.url()).search).toBe("");
+  await expect(page.getByRole("radio", { name: "Best for each image" })).toBeChecked();
+  await page.getByRole("tab", { name: "This image" }).click();
+  await expect(page.locator(".tried li")).toHaveCount(3);
+  await settle(page, 300);
+  await shoot(page, "dock-best");
+
+  await add(page, harbour(), lamp());
+  await expect(rows(page)).toHaveCount(2);
+  await pressed(page, 2);
+  const trials = page.locator(".tried li");
+  await expect(trials).toHaveText([/^JPEG/, /^WebP/, /^PNG/]);
+  const all = await weightsOf(page, ".tried");
+  expect((await weightsOf(page, ".bar-after"))[0]).toBe(Math.min(...all));
+  // A picture with see-through places is never tried as a JPEG.
+  await rows(page).nth(1).locator(".row-main").click();
+  await expect(trials).toHaveText([/^WebP/, /^PNG/]);
+
+  // Under a limit the one that looks best wins, and the list says how alike each one is.
+  await page.getByRole("tab", { name: "All images" }).click();
+  await page.getByRole("radio", { name: "Hit a size" }).check();
+  await page.getByRole("textbox", { name: "Keep each file under" }).fill("30");
+  await expect.poll(async () => Math.max(...(await weightsOf(page, ".bar-after"))), { timeout: 60_000 }).toBeLessThanOrEqual(30_000);
+  await pressed(page, 2);
+  await page.getByRole("tab", { name: "This image" }).click();
+  await expect(trials.first()).toContainText("similarity");
+  await settle(page, 200);
+  await shoot(page, "dock-best-size");
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  const files = Object.entries(unzipSync(bytes));
+  expect(files).toHaveLength(2);
+  for (const [name, data] of files) {
+    expect(kindOf(Buffer.from(data)), name).toBe(endingOf(name));
+    expect(data.length, name).toBeLessThanOrEqual(30_000);
+  }
+});
+
+test("takes whole folders", async ({ page }, info) => {
+  const shop = path.join(info.outputDir, "shop");
+  mkdirSync(path.join(shop, "more"), { recursive: true });
+  const write = (name: string, buffer: Buffer) => writeFileSync(path.join(shop, name), buffer);
+  write("tile 10.png", harbour().buffer);
+  write("tile 9.png", lamp().buffer);
+  write("prices.csv", Buffer.from("tile,price"));
+  write("more/last.png", png(200, 200).buffer);
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  await page.locator("input[data-folder]").setInputFiles(shop);
+  await expect(rows(page)).toHaveCount(3);
+  await expect.poll(() => names(page)).toEqual(["last.png", "tile 9.png", "tile 10.png"]);
+  await expect(page.locator(".k-toast")).toHaveCount(0);
+  await pressed(page, 3);
+
+  /** Drops a folder as a browser hands it over. */
+  const drop = (files: string[]) =>
+    page.evaluate(
+      ({ files, data }) => {
+        const file = (name: string) => new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], name);
+        const inside = files.map((name) => ({ isFile: true, isDirectory: false, name, file: (done: (file: File) => void) => done(file(name)) }));
+        const portions: unknown[][] = [inside, []];
+        const folder = { isFile: false, isDirectory: true, name: "folder", createReader: () => ({ readEntries: (done: (entries: unknown[]) => void) => done(portions.shift() ?? []) }) };
+        const event = new DragEvent("drop", { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [], items: [{ kind: "file", webkitGetAsEntry: () => folder }] } });
+        document.body.dispatchEvent(event);
+      },
+      { files, data: png(120, 90).buffer.toString("base64") },
+    );
+  await drop(["read me.txt"]);
+  await expect(page.getByText("There are no images in this folder.")).toBeVisible();
+  await drop(["b.png", "read me.txt", "a.png"]);
+  await expect(rows(page)).toHaveCount(5);
+  expect((await names(page)).slice(3)).toEqual(["a.png", "b.png"]);
+});
+
+test("leaves an animation whole when it can, and says so when it cannot", async ({ page }) => {
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  // Two frames, packed the way encoders do it, around a picture the browser wrote.
+  const still = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(64, 48);
+      // Without see-through places the file holds nothing but the picture.
+      const context = canvas.getContext("2d", { alpha: false });
+      if (context) context.fillStyle = "#d9301f";
+      context?.fillRect(8, 8, 30, 20);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/webp", quality: 0.5 })).arrayBuffer());
+      return btoa(String.fromCharCode(...bytes));
+    }),
+    "base64",
+  );
+  const size = [63, 0, 0, 47, 0, 0];
+  const frame = Uint8Array.from([0, 0, 0, 0, 0, 0, ...size, 100, 0, 0, 0, ...pictureIn(still)]);
+  const film = webp(["VP8X", Uint8Array.from([2, 0, 0, 0, ...size])], ["ANIM", new Uint8Array(6)], ["ANMF", frame], ["ANMF", frame]);
+  await add(page, { name: "wave.webp", mimeType: "image/webp", buffer: Buffer.from(film) }, { name: "wave.gif", mimeType: "image/gif", buffer: Buffer.from(gif(2)) });
+  await pressed(page, 2);
+  await expect(rows(page).first()).toContainText("Animation, left as it was");
+  await expect(rows(page).nth(1)).toContainText("Only the first frame was kept");
+  const { name, bytes } = await saved(page, () => rows(page).first().getByRole("button", { name: /^Download/ }).click());
+  expect(name).toBe("wave-min.webp");
+  expect(bytes.equals(Buffer.from(film))).toBe(true);
+
+  await page.getByRole("radio", { name: "JPEG" }).check();
+  await expect(rows(page).first()).toContainText("WebP to JPEG");
+  await expect(rows(page).first()).toContainText("Only the first frame was kept");
+});
+
 test("makes a set of widths with its markup", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "WebP" }).check();
@@ -215,4 +335,6 @@ test("counts what it has taken off, once for each image", async ({ page }) => {
   await expect(label.locator("..")).toHaveText(said ?? "");
   await page.getByRole("button", { name: "Set the counter to zero" }).click();
   await expect(label).toHaveCount(0);
+  await page.locator(".k-toast").filter({ hasText: "The counter is at zero" }).getByRole("button", { name: "Undo" }).click();
+  await expect(label.locator("..")).toHaveText(said ?? "");
 });

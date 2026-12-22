@@ -63,11 +63,14 @@ interface SlitProps {
   resize: ResizeSettings;
   view: View | null;
   onView: (view: View) => void;
+  /** The line was moved before, so its grip does not have to say what it is for. */
+  moved: boolean;
+  onMoved: () => void;
   onClose: () => void;
 }
 
 /** The picture under the press: the original on the left of the line, the pressed one on the right, and the grip of the press on it. */
-export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) {
+export function Slit({ store, item, resize, view, onView, moved, onMoved, onClose }: SlitProps) {
   const lang = useLocale();
   const row = useSyncExternalStore(store.subscribe, () => store.row(item.id));
   const frame = useRef<HTMLDivElement>(null);
@@ -76,6 +79,8 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
   const [pan, setPan] = useState(middle);
   const [held, setHeld] = useState<"line" | "picture" | null>(null);
   const last = useRef<Point>(middle);
+  /** How far beside the line it was grabbed. */
+  const beside = useRef(0);
 
   useEffect(() => {
     const element = frame.current;
@@ -99,6 +104,8 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
   const placed = picture && stage.width ? placeOf(stage, picture, zoomOf(shown, stage, picture), pan) : null;
   const cut = placed && output ? cutAt(split, stage, placed) : null;
   const movable = placed !== null && (placed.room.x > 0 || placed.room.y > 0);
+  /** Whoever looks at single pixels wants to go everywhere with a finger too. Otherwise up and down scrolls the page. */
+  const roams = movable && (shown === "one" || shown === "two");
   const working = row.status === "waiting" || row.status === "working";
 
   const moveLine = (x: number) => {
@@ -119,18 +126,28 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     last.current = { x: event.clientX, y: event.clientY };
+    const finger = event.pointerType === "touch";
     // A picture that cannot be moved moves the line instead.
-    const holding = part === "picture" && !movable ? "line" : part;
+    const loose = finger && !roams ? (placed?.room.x ?? 0) > 0 : movable;
+    const holding = part === "picture" && loose ? "picture" : "line";
     setHeld(holding);
-    if (holding === "line") moveLine(event.clientX);
+    if (holding !== "line") return;
+    const box = frame.current?.getBoundingClientRect();
+    // The line jumps to a mouse on the picture. The grip, and a finger, take it along from where it is.
+    const jumps = part === "picture" && !finger;
+    beside.current = jumps || !box ? 0 : event.clientX - (box.left + split * box.width);
+    if (jumps) moveLine(event.clientX);
   };
   const drag = (event: PointerEvent<HTMLElement>) => {
     if (!held) return;
-    if (held === "line") moveLine(event.clientX);
+    if (held === "line") moveLine(event.clientX - beside.current);
     else move({ x: event.clientX - last.current.x, y: event.clientY - last.current.y });
     last.current = { x: event.clientX, y: event.clientY };
   };
-  const release = () => setHeld(null);
+  const release = () => {
+    if (held === "line") onMoved();
+    setHeld(null);
+  };
   const hand = { onPointerMove: drag, onPointerUp: release, onPointerCancel: release };
 
   const lineByKey = (event: KeyboardEvent) => {
@@ -140,6 +157,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
     if (next === undefined) return;
     event.preventDefault();
     setSplit(Math.min(1, Math.max(0, next)));
+    onMoved();
   };
   const pictureByKey = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || !movable) return;
@@ -160,9 +178,10 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
         dir="ltr"
         data-held={held ?? undefined}
         data-movable={movable || undefined}
+        data-roams={roams || undefined}
         tabIndex={movable ? 0 : undefined}
-        role="group"
-        aria-label={t("Picture. Drag it, or use the arrow keys, to see the rest.")}
+        role={movable ? "group" : undefined}
+        aria-label={movable ? t("Picture. Drag it, or use the arrow keys, to see the rest.") : undefined}
         onPointerDown={(event) => grab("picture", event)}
         onKeyDown={pictureByKey}
         {...hand}
@@ -195,6 +214,7 @@ export function Slit({ store, item, resize, view, onView, onClose }: SlitProps) 
             <i className="slit-line" aria-hidden="true" />
             <div
               className="grip"
+              data-known={moved || undefined}
               role="slider"
               tabIndex={0}
               aria-label={t("Comparison position")}

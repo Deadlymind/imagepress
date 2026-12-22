@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exifSegment, makeExif } from "../../../scripts/exif.mjs";
+import { isAnimated } from "./animation";
 import { readBytes } from "./contents";
 import { ascii, crc32 } from "./containers";
 import { readExif } from "./exif";
@@ -153,5 +154,34 @@ describe("taking it out", () => {
 
   it("writes PNG checksums that are right", () => {
     expect(crc32(new TextEncoder().encode("IEND"))).toBe(0xae426082);
+  });
+});
+
+describe("noticing that a picture moves", () => {
+  it("counts the frames of a GIF", () => {
+    expect(isAnimated(make.gif(1))).toBe(false);
+    expect(isAnimated(make.gif(2))).toBe(true);
+    expect(isAnimated(make.gif(12))).toBe(true);
+  });
+
+  it("sees the marks of an animated PNG, WebP and AVIF", () => {
+    expect(isAnimated(make.png())).toBe(false);
+    expect(isAnimated(make.png(["acTL", new Uint8Array(8)]))).toBe(true);
+    const flags = (first: number) => Uint8Array.from({ length: 10 }, (_, at) => (at ? 0 : first));
+    expect(isAnimated(make.webp(["VP8X", flags(0x2c)], ["VP8 ", Uint8Array.of(1, 2)]))).toBe(false);
+    expect(isAnimated(make.webp(["VP8X", flags(0x02)], ["ANIM", new Uint8Array(6)]))).toBe(true);
+    expect(isAnimated(make.avif(make.exif(), make.XMP))).toBe(false);
+    expect(isAnimated(Uint8Array.from(make.avif(make.exif(), make.XMP), (byte, at) => (at === 11 ? 0x73 : byte)))).toBe(true);
+    expect(isAnimated(make.jpeg())).toBe(false);
+  });
+
+  it("does not run away with a damaged GIF", () => {
+    const film = make.gif(3);
+    for (let length = 0; length < film.length; length += 1) expect(() => isAnimated(film.subarray(0, length))).not.toThrow();
+    for (let at = 6; at < film.length; at += 1) {
+      const broken = Uint8Array.from(film);
+      broken[at] = 0xff;
+      expect(() => isAnimated(broken)).not.toThrow();
+    }
   });
 });

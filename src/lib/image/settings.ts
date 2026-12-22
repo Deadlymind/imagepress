@@ -78,7 +78,7 @@ export function encodeKey(settings: EncodeSettings): string {
   return JSON.stringify([settings.format, weight, settings.pngReduceColors, resize, settings.background.toLowerCase(), widths]);
 }
 
-const FORMATS: FormatChoice[] = ["original", "jpeg", "png", "webp", "avif"];
+const FORMATS: FormatChoice[] = ["original", "best", "jpeg", "png", "webp", "avif"];
 const RESIZE_MODES: ResizeMode[] = ["none", "max", "percent", "exact"];
 const FITS: FitMode[] = ["contain", "cover", "stretch"];
 

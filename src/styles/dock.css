@@ -83,7 +83,8 @@ body:has(.dock) {
 /* The list: old and new weight of every image on one scale. */
 .rows {
   --label: 116px;
-  padding: 20px 28px 36px var(--side);
+  --end: 28px;
+  padding-block: 20px 36px;
 }
 .rows-head,
 .row {
@@ -91,6 +92,7 @@ body:has(.dock) {
   grid-template-columns: minmax(285px, 1fr) minmax(170px, 1fr) 72px 124px;
   column-gap: 20px;
   align-items: center;
+  padding-inline: var(--side) var(--end);
 }
 .rows-head {
   align-items: end;
@@ -114,27 +116,31 @@ body:has(.dock) {
 }
 .row {
   position: relative;
-  isolation: isolate;
   min-height: 96px;
   padding-block: 14px;
-  border-block-start: 1px solid var(--line);
+  /* A hairline as wide as the words, above every row and below the last. */
+  background: linear-gradient(var(--line), var(--line)) 0 -14px / 100% 1px no-repeat content-box border-box;
+  /* Rows far below the screen cost nothing, which counts when a whole folder lies here. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 104px;
 }
 .rows-list > .row:last-child {
-  border-block-end: 1px solid var(--line);
+  background-image: linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line));
+  background-position: 0 -14px, 0 calc(100% + 14px);
 }
-.row::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--side)) -28px;
+.row:hover {
+  background-color: color-mix(in srgb, var(--sheet) 55%, transparent);
 }
-.row:hover::before {
-  background: color-mix(in srgb, var(--sheet) 55%, transparent);
+.row[data-chosen] {
+  background-color: var(--sheet);
 }
 .row[data-chosen]::before {
-  background: var(--sheet);
-  border-inline-start: 6px solid var(--red);
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 6px;
+  background: var(--red);
 }
 .row-main {
   display: grid;
@@ -416,13 +422,16 @@ body:has(.dock) {
   inset-block-start: var(--head);
   display: flex;
   flex-direction: column;
-  max-height: calc(100svh - var(--beam) - var(--head) - var(--bed));
+  max-height: calc(100svh - var(--head) - var(--bed));
 }
 .side-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Until the beam has scrolled away, the scale covers this much of the lower end. */
+  padding-block-end: var(--beam);
+  scroll-padding-block-end: calc(var(--beam) + 16px);
 }
-.side-now,
+.side-foot,
 .side-close {
   display: none;
 }
@@ -467,13 +476,51 @@ body:has(.dock) {
     height: 100%;
     max-height: none;
   }
+  .side-scroll {
+    flex: 1;
+    padding-block-end: 0;
+    scroll-padding-block-end: 16px;
+  }
   .side-close {
     display: inline-grid;
     margin-inline-start: auto;
   }
-  /* The sheet lies over the scale, so the weight is said here too. */
-  .side-now {
+  /* The sheet lies over the scale, so it has a small one of its own. */
+  .side-foot {
     display: block;
+  }
+  .side-foot .weight-bar {
+    height: 8px;
+  }
+  .side-foot p {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 9px 24px max(11px, env(safe-area-inset-bottom));
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .side-foot b {
+    font-family: var(--display);
+    font-weight: 750;
+    font-variation-settings: "wdth" 90;
+    font-size: 24px;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 901px) and (max-width: 1080px) {
+  .dock-bed .bed-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 28px;
+  }
+  .dock-bed .bed-doors {
+    grid-column: auto;
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .dock-bed .bed-doors .btn-red {
+    flex: 1;
   }
 }
 @media (max-width: 640px) {
@@ -512,10 +559,10 @@ body:has(.dock) {
     padding-inline: 14px;
   }
   .rows {
-    padding-inline: var(--side);
+    --end: var(--side);
   }
-  .row::before {
-    inset-inline-end: calc(-1 * var(--side));
+  .dock-folder {
+    display: none;
   }
   .row-main {
     grid-template-columns: 66px minmax(0, 1fr);
@@ -546,7 +593,7 @@ body:has(.dock) {
   .dock-bed .bed-doors {
     grid-column: 1 / -1;
   }
-  .dock-bed .bed-doors :is(.btn-red, .bed-stop) {
+  .dock-bed .bed-stop {
     flex: 1;
   }
   /* Nothing can be saved while the press works, so stopping it takes that place. */
@@ -573,6 +620,11 @@ body:has(.dock) {
     }
   }
 }
+@media (max-height: 800px) and (min-width: 1081px) {
+  .dock-bed .bed-row {
+    grid-template-columns: minmax(min(330px, 27vw), auto) minmax(0, 1fr) auto;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .dock-head[data-pressing] .dock-plate {
     transform: none;
@@ -583,7 +635,6 @@ body:has(.dock) {
     --bed: 104px;
   }
   .dock-bed .bed-row {
-    grid-template-columns: minmax(min(330px, 27vw), auto) minmax(0, 1fr) auto;
     padding-block: 10px 12px;
   }
   .dock-bed .bed-weight {

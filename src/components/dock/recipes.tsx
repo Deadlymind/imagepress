@@ -106,7 +106,7 @@ export function Recipes({ dock }: { dock: Dock }) {
               </button>
             </>
           ) : known ? null : (
-            <button type="button" className="text-btn" disabled={own.length >= MOST_RECIPES} onClick={() => setNaming({ id: null, name: "" })}>
+            <button type="button" className="text-btn" disabled={own.length >= MOST_RECIPES} title={own.length >= MOST_RECIPES ? t("There is room for {count} recipes. Delete one first.", { count: MOST_RECIPES }) : undefined} onClick={() => setNaming({ id: null, name: "" })}>
               Save as a recipe
             </button>
           )}

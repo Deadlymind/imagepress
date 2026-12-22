@@ -40,6 +40,10 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
         a: "You can open JPEG, PNG, WebP, AVIF, GIF, BMP and SVG files. Animated GIFs are converted from their first frame, and SVGs are rasterised. You can save as JPEG, PNG or WebP, and as AVIF in browsers that can encode it. ImagePress checks what your browser supports and only offers the formats it can really write.",
       },
       {
+        q: "Which format should I choose?",
+        a: "If you are not sure, choose “Best for each image”. ImagePress then presses every image in each format your browser can write and keeps the lightest file, or the one that looks best when you asked for a size. Choose JPEG when a picture has to open everywhere, and PNG when every pixel has to stay.",
+      },
+      {
         q: "What happens when I choose “Original” as the output format?",
         a: "ImagePress keeps the original format when the browser can save it. JPEG and PNG files stay in their own format. If the browser cannot encode WebP or AVIF, it tries PNG and keeps the original when converting would make the file larger. GIF, BMP and SVG files are saved as PNG to preserve transparency and sharp edges.",
       },
@@ -86,6 +90,10 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         q: "How many images can I process at once?",
         a: "There is no fixed limit. Images are processed a few at a time in background threads so the page stays responsive, and each file can be up to 100 MB. The practical limit is your device's memory: hundreds of ordinary photos are fine, while many very large images may need to be done in smaller batches.",
+      },
+      {
+        q: "Can I press a whole folder?",
+        a: "Yes. Drop the folder on the page, or choose it with the folder button. ImagePress takes every image in it, subfolders included, and leaves everything else alone. The files in your folder are not changed.",
       },
       {
         q: "Can one image have its own quality?",

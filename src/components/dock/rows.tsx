@@ -1,8 +1,8 @@
 "use client";
 import { ArrowDownToLine, Ban, MapPin, MapPinOff, RotateCw, X } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, memo, useSyncExternalStore } from "react";
+import { type CSSProperties, type KeyboardEvent, memo, useCallback, useSyncExternalStore } from "react";
 import { rtl, t } from "@/i18n";
-import { formatBytes, formatPercent, imageError, percentSaved } from "@/lib/format";
+import { formatBytes, formatMark, formatPercent, imageError, percentSaved } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
 import { displayName } from "@/lib/image/samples";
 import { marks } from "@/lib/dock/ruler";
@@ -19,7 +19,7 @@ export interface RowActions {
 }
 
 /** A name keeps its direction inside a sentence of another direction. */
-export const inSentence = (name: string) => (rtl() ? `\u2068${name}\u2069` : name);
+const inSentence = (name: string) => (rtl() ? `\u2068${name}\u2069` : name);
 
 /** Up and down move through the list, as in every list of files. */
 function byArrows(event: KeyboardEvent<HTMLUListElement>): void {
@@ -129,7 +129,8 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
                 <span>Still says where it was taken</span>
               </span>
             ) : null}
-            {output.goalMet === false ? <span className="row-bad">Over target</span> : null}
+            {output.animation === "lost" ? <span className="row-bad">Only the first frame was kept</span> : null}
+            {output.missed ? <span className="row-bad">{output.missed === "size" ? "Over target" : "Below the wanted score"}</span> : null}
             {row.stale ? <span className="row-bad">Old settings</span> : null}
           </p>
         ) : null}
@@ -180,8 +181,18 @@ interface RowsProps extends RowActions {
 }
 
 /** The batch: every image with its old and its new weight on one scale. */
-export function Rows({ store, list, chosen, names, most, ...actions }: RowsProps) {
+export function Rows({ store, list, chosen, names, most, onSelect, onDownload, onRemove }: RowsProps) {
   const lang = useLocale();
+  // The focus goes on to the row that moves up, so the keyboard does not start over at the top of the page.
+  const remove = useCallback(
+    (id: string) => {
+      const row = document.activeElement?.closest(".row");
+      const heir = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>(".row-main");
+      onRemove(id);
+      if (row) (heir ?? document.querySelector<HTMLElement>(".dock-tools .btn"))?.focus();
+    },
+    [onRemove],
+  );
   return (
     <section className="rows" aria-labelledby="rows-title">
       <header className="rows-head">
@@ -191,14 +202,14 @@ export function Rows({ store, list, chosen, names, most, ...actions }: RowsProps
         <div className="ruler nums" aria-hidden="true">
           {marks(most).map((mark) => (
             <span key={mark} style={{ "--at": mark / most } as CSSProperties}>
-              {mark ? formatBytes(mark, lang) : "0"}
+              {mark ? formatMark(mark, lang) : "0"}
             </span>
           ))}
         </div>
       </header>
       <ul className="rows-list" aria-label={t("Images")} onKeyDown={byArrows}>
         {list.map((item) => (
-          <Row key={item.id} store={store} item={item} chosen={item.id === chosen} most={most} saveAs={names.get(item.id) ?? null} {...actions} />
+          <Row key={item.id} store={store} item={item} chosen={item.id === chosen} most={most} saveAs={names.get(item.id) ?? null} onSelect={onSelect} onDownload={onDownload} onRemove={remove} />
         ))}
       </ul>
     </section>

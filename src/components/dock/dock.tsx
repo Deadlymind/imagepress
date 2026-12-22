@@ -1,12 +1,11 @@
 "use client";
-import { ChevronDown, ClipboardPaste, ImagePlus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, ClipboardPaste, FolderPlus, ImagePlus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { useImages } from "@/components/shell/use-images";
 import { t } from "@/i18n";
 import { runCommand, toast, useCommands } from "@/kit";
 import type { View } from "@/lib/dock/stage";
 import { recipes as shelf } from "@/lib/dock/stores";
-import { formatBytes } from "@/lib/format";
 import { OUTPUT_EXT, OUTPUT_MIME, resolveOutputFormat } from "@/lib/image/formats";
 import { dayOf, fillPattern } from "@/lib/image/naming";
 import { applyRecipe, BUILT_IN } from "@/lib/image/recipes";
@@ -46,7 +45,7 @@ async function readClipboard(): Promise<File[] | null> {
 }
 
 function Workspace() {
-  const lang = useLocale();
+  useLocale();
   const dock = useDock();
   const out = useExport(dock);
   const { store, list, current, settings, opening } = dock;
@@ -56,6 +55,8 @@ function Workspace() {
   const [today] = useState(() => dayOf(new Date()));
   const [view, setView] = useState<View | null>(null);
   const [showing, setShowing] = useState(true);
+  /** Whether the line on the picture was moved before. Then its grip needs no words any more. */
+  const [moved, setMoved] = useState(false);
   const [tab, setTab] = useState<Tab>("all");
 
   const { add, select, remove } = dock;
@@ -78,6 +79,7 @@ function Workspace() {
   const busy = totals.working > 0;
   useCommands([
     { id: "add", title: t("Add images"), group: t("Images"), keys: "mod+o", run: images.pick, also: "open file folder" },
+    { id: "folder", title: t("Add a folder"), group: t("Images"), run: images.pickFolder, when: images.folders, also: "open directory" },
     { id: "paste", title: t("Paste from clipboard"), group: t("Images"), run: paste },
     { id: "samples", title: t("Try with sample images"), group: t("Images"), run: () => void dock.addSamples() },
     { id: "next", title: t("Next image"), group: t("Images"), keys: "j", run: () => step(1), when: list.length > 1 },
@@ -124,6 +126,11 @@ function Workspace() {
               <ImagePlus size={19} strokeWidth={1.9} aria-hidden="true" />
               Add images
             </button>
+            {images.folders ? (
+              <button type="button" className="icon-btn dock-folder" aria-label={t("Add a folder")} title={t("Add a folder")} onClick={images.pickFolder}>
+                <FolderPlus size={21} strokeWidth={1.9} aria-hidden="true" />
+              </button>
+            ) : null}
             <button type="button" className="icon-btn" aria-label={t("Paste from clipboard")} title={t("Paste from clipboard")} onClick={paste}>
               <ClipboardPaste size={20} strokeWidth={1.9} aria-hidden="true" />
             </button>
@@ -146,7 +153,7 @@ function Workspace() {
         ) : current ? (
           <>
             {showing ? (
-              <Slit key={current.id} store={store} item={current} resize={settings.resize} view={view} onView={setView} onClose={() => setShowing(false)} />
+              <Slit key={current.id} store={store} item={current} resize={settings.resize} view={view} onView={setView} moved={moved} onMoved={() => setMoved(true)} onClose={() => setShowing(false)} />
             ) : (
               <button type="button" className="slit-open on-steel" onClick={() => setShowing(true)}>
                 <ChevronDown size={20} strokeWidth={1.9} aria-hidden="true" />
@@ -157,7 +164,7 @@ function Workspace() {
             {dock.onlySamples ? <p className="samples-note">These are samples. They leave as soon as you add your own images.</p> : null}
           </>
         ) : (
-          <Empty onAdd={images.pick} onPaste={paste} onSamples={() => void dock.addSamples()} />
+          <Empty onAdd={images.pick} onFolder={images.folders ? images.pickFolder : null} onPaste={paste} onSamples={() => void dock.addSamples()} />
         )}
       </div>
 
@@ -165,7 +172,7 @@ function Workspace() {
         sheet={sheet}
         tab={tab}
         onTab={setTab}
-        now={totals.before ? formatBytes(totals.after, lang) : ""}
+        totals={totals}
         all={<Settings dock={dock} example={exampleOf()} />}
         one={current ? <ImageSheet dock={dock} item={current} parcel={parcel} onDownload={out.downloadOne} /> : <p className="hint side-none">Add an image to see what is in it.</p>}
       />

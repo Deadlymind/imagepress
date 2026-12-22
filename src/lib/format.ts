@@ -16,7 +16,7 @@ export function formatPercent(percent: number, lang = locale()): string {
 }
 
 /** Format an already scaled size without changing the measurement or precision. */
-export function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
+function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
   if (lang === "en") return `${value.toFixed(digits)} ${unit}`;
   const key = `${lang}-${unit}-${digits}`;
   let format = sizeFormats.get(key);
@@ -39,6 +39,12 @@ export function formatBytes(bytes: number, lang = locale()): string {
   const mb = kb / 1000;
   if (mb < 999.5) return formatSize(mb, "MB", mb < 9.995 ? 2 : 1, lang);
   return formatSize(mb / 1000, "GB", 2, lang);
+}
+
+/** A round weight, as on the marks of a scale: "2 MB", "1.5 MB", "250 KB". */
+export function formatMark(bytes: number, lang = locale()): string {
+  const [value, unit] = bytes < 1000 ? [bytes, "B" as const] : bytes < 1_000_000 ? [bytes / 1000, "KB" as const] : bytes < 1e9 ? [bytes / 1_000_000, "MB" as const] : [bytes / 1e9, "GB" as const];
+  return formatSize(value, unit, Number.isInteger(Math.round(value * 1000) / 1000) ? 0 : 1, lang);
 }
 
 /** A similarity score with one decimal, "98.8". Only a perfect copy gets a plain "100". */

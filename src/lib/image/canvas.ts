@@ -25,11 +25,15 @@ export function contextOf(canvas: AnyCanvas, reading = false): Context {
   return context;
 }
 
-export function canvasToBlob(canvas: AnyCanvas, type: string, quality?: number): Promise<Blob> {
-  if ("convertToBlob" in canvas) return canvas.convertToBlob({ type, quality });
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not encode this image."))), type, quality);
-  });
+export async function canvasToBlob(canvas: AnyCanvas, type: string, quality?: number): Promise<Blob> {
+  const blob =
+    "convertToBlob" in canvas
+      ? await canvas.convertToBlob({ type, quality }).catch(() => null)
+      : await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob(resolve, type, quality);
+        });
+  if (!blob) throw new Error("The browser could not encode this image.");
+  return blob;
 }
 
 /** Gives the memory of a canvas back at once instead of some time later. */

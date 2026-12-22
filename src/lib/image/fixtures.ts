@@ -62,6 +62,28 @@ export function webp(...chunks: [string, Uint8Array][]): Uint8Array {
   return whole;
 }
 
+/** A GIF of two colours with so many frames, a note, a loop mark, and a palette of its own in every second frame. */
+export function gif(frames: number): Uint8Array {
+  const data = Uint8Array.of(2, 2, 0x4c, 0x01, 0);
+  const frame = (index: number) => {
+    const own = index % 2 === 1;
+    return join([Uint8Array.of(0x21, 0xf9, 4, 0, 10, 0, 0, 0), Uint8Array.of(0x2c, 0, 0, 0, 0, 1, 0, 1, 0, own ? 0x80 : 0), new Uint8Array(own ? 6 : 0).fill(0x2c), data]);
+  };
+  return join([
+    latin("GIF89a"),
+    Uint8Array.of(1, 0, 1, 0, 0x81, 0, 0),
+    new Uint8Array(12).fill(0x2c),
+    Uint8Array.of(0x21, 0xff, 11),
+    latin("NETSCAPE2.0"),
+    Uint8Array.of(3, 1, 0, 0, 0),
+    Uint8Array.of(0x21, 0xfe, 5),
+    latin("hello"),
+    Uint8Array.of(0),
+    ...Array.from({ length: frames }, (_, index) => frame(index)),
+    Uint8Array.of(0x3b),
+  ]);
+}
+
 const box = (type: string, ...content: Uint8Array[]) => {
   const body = join(content);
   const head = new Uint8Array(8);

@@ -243,12 +243,15 @@ test.describe("the dock", () => {
     await expect(page.getByRole("button", { name: "Add images" })).toBeFocused();
 
     const line = page.getByRole("slider", { name: "Comparison position" });
+    await expect(line).toHaveText("Drag to compare");
     await line.focus();
     await page.keyboard.press("Home");
     await expect(line).toHaveAttribute("aria-valuenow", "0");
     await page.keyboard.press("PageUp");
     await page.keyboard.press("ArrowRight");
     await expect(line).toHaveAttribute("aria-valuenow", "12");
+    // Whoever has moved it knows what it is for.
+    await expect(line.getByText("Drag to compare")).toBeHidden();
 
     const names = page.locator(".row-main");
     await names.first().focus();
@@ -261,6 +264,9 @@ test.describe("the dock", () => {
     await names.nth(1).focus();
     await page.keyboard.press("Delete");
     await expect(rows(page)).toHaveCount(2);
+    // The one that moved up has the focus now.
+    await expect(names.nth(1)).toBeFocused();
+    await expect(names.nth(1)).toContainText("shoal-poster.svg");
     await page.keyboard.press("ControlOrMeta+z");
     await pressed(page, 3);
     const { name } = await saved(page, () => page.keyboard.press("ControlOrMeta+s"));

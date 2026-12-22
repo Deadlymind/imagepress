@@ -15,6 +15,8 @@
 }
 .slit-stage[data-movable] {
   cursor: grab;
+}
+.slit-stage[data-roams] {
   touch-action: none;
 }
 .slit-stage[data-held="picture"] {
@@ -63,6 +65,14 @@
 }
 .slit-stage .grip b {
   font-size: 18px;
+}
+/* Once the line was moved, the words are in the way of the picture. */
+.slit-stage .grip[data-known] {
+  left: clamp(38px, var(--split), calc(100% - 38px));
+  padding-inline: 14px;
+}
+.grip[data-known] b {
+  display: none;
 }
 .slit-stage[data-held="line"] .grip {
   background: var(--red-down);

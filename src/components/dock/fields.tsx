@@ -114,13 +114,23 @@ export function RangeField({ label, sliderLabel, value, min, max, step = 1, onCh
   );
 }
 
+interface ChoiceProps<T extends string> {
+  label: string;
+  hideLabel?: boolean;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+  /** The first two get a row of their own above the others. */
+  lead?: boolean;
+}
+
 /** One of a few, side by side. */
-export function Choice<T extends string>({ label, hideLabel = false, value, options, onChange }: { label: string; hideLabel?: boolean; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ label, hideLabel = false, value, options, onChange, lead = false }: ChoiceProps<T>) {
   const name = useId();
   return (
     <fieldset className="choice">
       <legend className={hideLabel ? "plain" : "field-label"}>{label}</legend>
-      <div>
+      <div data-lead={lead || undefined} style={lead ? ({ "--span": Math.round(12 / (options.length - 2)) } as CSSProperties) : undefined}>
         {options.map((option) => (
           <label key={option.value}>
             <input type="radio" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />

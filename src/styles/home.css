@@ -66,6 +66,13 @@
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+.contest-door {
+  margin-block-start: 22px;
+}
+.contest-door a,
+.closing-more a {
+  font-weight: 600;
+}
 .lanes {
   display: grid;
   gap: 26px;
@@ -303,6 +310,9 @@
   align-items: center;
   gap: 14px 28px;
   margin-block-start: 32px;
+}
+.closing-more {
+  margin-block-start: 20px;
 }
 .specs > div {
   display: grid;

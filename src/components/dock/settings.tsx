@@ -1,8 +1,10 @@
 "use client";
 import { useId, useRef, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
+import { toast } from "@/kit";
 import { tally } from "@/lib/dock/stores";
-import { colourCount, formatBytes, formatScore, formatSize } from "@/lib/format";
+import { tallyText } from "@/lib/dock/words";
+import { colourCount, formatBytes, formatMark, formatScore } from "@/lib/format";
 import { colorsForQuality } from "@/lib/image/encode";
 import { supportedFormat } from "@/lib/image/formats";
 import { TOKENS, unknownTokens } from "@/lib/image/naming";
@@ -11,7 +13,6 @@ import { EMPTY_TALLY } from "@/lib/image/tally";
 import type { CompressionMode, FitMode, FormatChoice, LookLevel, ResizeMode, ResizeSettings, Settings as AllSettings, WidthSettings } from "@/lib/image/types";
 import { useStored } from "@/lib/stored";
 import { useLocale } from "@/use-locale";
-import { tallyText } from "./bed";
 import { Choice, DraftField, Group, NumberField, plainDigits, RangeField, Switch } from "./fields";
 import { Recipes } from "./recipes";
 import type { Dock } from "./use-dock";
@@ -56,7 +57,7 @@ function Weight({ settings, change, mayWritePng }: PartProps & { mayWritePng: bo
         <div className="chips" role="group" aria-label={t("Common target sizes")}>
           {TARGETS.map((kb) => (
             <button key={kb} type="button" className="nums" aria-pressed={settings.targetKB === kb} onClick={() => change({ targetKB: kb })}>
-              {kb < 1000 ? formatSize(kb, "KB", 0, lang) : formatSize(kb / 1000, "MB", 0, lang)}
+              {formatMark(kb * 1000, lang)}
             </button>
           ))}
         </div>
@@ -278,7 +279,14 @@ function Behaviour({ dock }: { dock: Dock }) {
           <p>
             <b className="nums">{formatBytes(Math.max(0, saved.before - saved.after), lang)}</b> <span className="nums">{tallyText(saved, lang)}</span>
           </p>
-          <button type="button" className="text-btn" onClick={() => tally.set(EMPTY_TALLY)}>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              tally.set(EMPTY_TALLY);
+              toast.info("The counter is at zero", { id: "counter", action: { label: "Undo", onClick: () => tally.set(saved) } });
+            }}
+          >
             Set the counter to zero
           </button>
         </div>
@@ -296,9 +304,10 @@ export function Settings({ dock, example }: { dock: Dock; example: string | null
   const { store, settings, change } = dock;
   const writes = useSyncExternalStore(store.subscribe, () => store.writes);
   // A saved choice this browser cannot write shows as what will really be made.
-  const shown: FormatChoice = settings.format === "original" || !writes ? settings.format : supportedFormat(settings.format, writes);
+  const shown: FormatChoice = settings.format === "original" || settings.format === "best" || !writes ? settings.format : supportedFormat(settings.format, writes);
   const formats: { value: FormatChoice; label: string }[] = [
     { value: "original", label: t("Original") },
+    { value: "best", label: t("Best for each image") },
     { value: "jpeg", label: "JPEG" },
     { value: "png", label: "PNG" },
     ...(writes?.webp === false ? [] : [{ value: "webp" as const, label: "WebP" }]),
@@ -308,10 +317,11 @@ export function Settings({ dock, example }: { dock: Dock; example: string | null
   return (
     <>
       <Recipes dock={dock} />
-      <Weight {...part} mayWritePng={shown === "png" || shown === "original"} />
+      <Weight {...part} mayWritePng={shown === "png" || shown === "original" || shown === "best"} />
       <Group title={t("Format")}>
-        <Choice label={t("Output format")} hideLabel value={shown} options={formats} onChange={(format) => change({ format })} />
+        <Choice label={t("Output format")} hideLabel lead value={shown} options={formats} onChange={(format) => change({ format })} />
         {shown === "original" ? <p className="hint">Keep the original format when possible. GIF, BMP and SVG files are saved as PNG.</p> : null}
+        {shown === "best" ? <p className="hint">{settings.mode === "target" ? "Every image is tried in each format. The one that looks best at this size is kept." : "Every image is tried in each format, and the lightest file is kept."}</p> : null}
         {writes && !writes.avif ? <p className="hint">{writes.webp ? "This browser cannot write AVIF, so it is not offered." : "This browser cannot write AVIF or WebP, so they are not offered."}</p> : null}
       </Group>
       <Dimensions {...part} />

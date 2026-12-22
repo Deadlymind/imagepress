@@ -32,17 +32,6 @@
   color: var(--ink);
   border-block-end-color: var(--red);
 }
-.side-now {
-  margin-inline-start: auto;
-  font-family: var(--display);
-  font-weight: 750;
-  font-variation-settings: "wdth" 84;
-  font-size: 20px;
-  white-space: nowrap;
-}
-.side-now + .side-close {
-  margin-inline-start: 0;
-}
 .group {
   display: grid;
   gap: 14px;
@@ -147,6 +136,20 @@
   padding: 1px;
   border-radius: 3px;
   background: var(--edge);
+}
+/* Two in a row of their own, the rest in equal parts below. */
+.choice > [data-lead] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.choice > [data-lead] label {
+  grid-column: span var(--span);
+}
+.choice > [data-lead] label:nth-child(1) {
+  grid-column: span 5;
+}
+.choice > [data-lead] label:nth-child(2) {
+  grid-column: span 7;
 }
 .choice label {
   position: relative;
@@ -466,6 +469,44 @@ input[type="range"]::-moz-range-thumb {
   font-size: 15px;
   font-weight: 400;
   color: var(--muted);
+}
+/* What the image weighed in each format, on one scale. */
+.tried {
+  display: grid;
+  grid-template-columns: auto minmax(60px, 1fr) auto;
+  gap: 8px 12px;
+  font-size: 16px;
+}
+.tried li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.tried li > i {
+  width: calc(var(--share) * 100%);
+  min-width: 2px;
+  height: 20px;
+  background: var(--before);
+}
+.tried li > :last-child {
+  position: relative;
+  display: grid;
+  line-height: 1.3;
+}
+.tried b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tried small {
+  font-size: 15px;
+  color: var(--muted);
+}
+.tried [data-kept] > i {
+  background: var(--red);
+}
+.tried [data-kept] b {
+  font-weight: 700;
 }
 .group .manifest {
   font-size: 15px;

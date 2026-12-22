@@ -38,7 +38,7 @@ const plain = (value: string) =>
     .replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => entities[name]);
 
 /** Reads an XMP packet. It is XML, but the few values needed here can be picked out without a parser. */
-export function readXmp(xmp: string): Facts {
+function readXmp(xmp: string): Facts {
   const value = (name: string): string | undefined => {
     const match = new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"|<${name}(?:\\s[^>]*)?>\\s*(?:<rdf:(?:Alt|Seq|Bag)[^>]*>\\s*<rdf:li[^>]*>)?([^<]*)<`).exec(xmp);
     return match ? tidy(plain(match[1] ?? match[2])) : undefined;
@@ -66,7 +66,7 @@ export function readXmp(xmp: string): Facts {
 }
 
 /** The news-agency fields that Photoshop and picture desks write. */
-export function readIptc(data: Uint8Array): Facts {
+function readIptc(data: Uint8Array): Facts {
   const found = new Map<number, string>();
   let p = "Photoshop 3.0\0".length;
   while (p + 12 <= data.length && ascii(data, p, 4) === "8BIM") {

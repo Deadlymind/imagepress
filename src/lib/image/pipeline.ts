@@ -1,23 +1,18 @@
-import { type AnyCanvas, canvasToBlob, contextOf, createCanvas, releaseCanvas, render } from "./canvas";
+import { isAnimated } from "./animation";
+import { candidates, pressBest } from "./best";
+import { type AnyCanvas, canvasToBlob, contextOf, releaseCanvas, render } from "./canvas";
 import { readBytes, readContents } from "./contents";
 import { canReduceColours, encode, keptEveryColour } from "./encode";
 import { isOpaqueFormat, OUTPUT_MIME, resolveOutputFormat } from "./formats";
 import { Judge } from "./judge";
 import { computePlan, isIdentityPlan, scalePlan } from "./plan";
 import { scoreOf } from "./similarity";
-import { pressByLook, pressByQuality, pressBySize, type Work } from "./squeeze";
+import { pressByLook, pressByQuality, pressBySize, type Pressed, type Work } from "./squeeze";
 import { withoutContents } from "./strip";
-import type { EncodeSettings, EncoderSupport, OutputFormat, ProcessOutput, RenderPlan, SourceFormat, Variant } from "./types";
+import type { EncodeSettings, EncoderSupport, OutputFormat, ProcessOutput, RenderPlan, SourceFormat, Trial, Variant } from "./types";
 import { chooseWidths } from "./widths";
 
 /** Decodes nothing and shows nothing: takes pixels, answers with finished files. Runs in a worker or on the page. */
-
-export class CancelledError extends Error {
-  constructor() {
-    super("Cancelled");
-    this.name = "CancelledError";
-  }
-}
 
 const THUMB_SIZE = 240;
 
@@ -36,17 +31,16 @@ async function makeThumb(canvas: AnyCanvas): Promise<Blob | null> {
   }
 }
 
-/** Whether a picture has see-through places, judged at a small size. */
+/** Rows of pixels looked at in one go. A whole picture can take a hundred megabytes. */
+const STRIP = 256;
+
+/** Whether a picture has see-through places. Every pixel counts: rounded corners are only a few. */
 function isTransparent(canvas: AnyCanvas): boolean {
-  const scale = Math.min(1, 200 / Math.max(canvas.width, canvas.height));
-  const width = Math.max(1, Math.round(canvas.width * scale));
-  const height = Math.max(1, Math.round(canvas.height * scale));
-  const small = createCanvas(width, height);
-  const context = contextOf(small, true);
-  context.drawImage(canvas, 0, 0, width, height);
-  const { data } = context.getImageData(0, 0, width, height);
-  releaseCanvas(small);
-  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  const context = contextOf(canvas);
+  for (let y = 0; y < canvas.height; y += STRIP) {
+    const { data } = context.getImageData(0, y, canvas.width, Math.min(STRIP, canvas.height - y));
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  }
   return false;
 }
 
@@ -74,31 +68,7 @@ export interface ProcessHooks {
   breathe?: () => Promise<void>;
 }
 
-/** True for an animated WebP or an animated PNG. The browser decodes only their first frame, so re-encoding one loses the animation. */
-async function isAnimated(file: Blob, format: SourceFormat): Promise<boolean> {
-  if (format !== "webp" && format !== "png") return false;
-  try {
-    const b = new Uint8Array(await file.slice(0, 64).arrayBuffer());
-    if (format === "webp") {
-      // An extended header (VP8X) with the animation flag set.
-      return b.length > 20 && b[12] === 0x56 && b[13] === 0x50 && b[14] === 0x38 && b[15] === 0x58 && (b[20] & 0x02) !== 0;
-    }
-    // PNG: an acTL chunk before the first IDAT.
-    // Read chunk by chunk: a large colour profile or text chunk can push acTL far back.
-    let p = 8;
-    while (p + 8 <= file.size) {
-      const h = new Uint8Array(await file.slice(p, p + 8).arrayBuffer());
-      const length = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
-      const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
-      if (type === "acTL") return true;
-      if (type === "IDAT") return false;
-      p += 12 + length;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
+const isWritable = (format: SourceFormat): format is OutputFormat => format in OUTPUT_MIME;
 
 export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}): Promise<ProcessOutput> {
   const { settings, support, source } = input;
@@ -113,10 +83,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   const rx = input.pixelWidth / srcWidth;
   const ry = input.pixelHeight / srcHeight;
 
-  const format = resolveOutputFormat(settings.format, input.sourceFormat, support);
-  const background = isOpaqueFormat(format) ? settings.background : null;
   const basePlan = computePlan(srcWidth, srcHeight, settings.resize);
-  const draw = (plan: RenderPlan, ground = background) => render(source, plan, rx, ry, ground);
+  const draw = (plan: RenderPlan, ground: string | null) => render(source, plan, rx, ry, ground);
 
   // The reference picture is measured once and used for every attempt.
   let judge: Judge | null = null;
@@ -130,27 +98,55 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     return judge;
   };
 
-  await step(0.12);
-  let encodes = 0;
-  const work: Work = {
-    format,
-    settings,
-    plan: basePlan,
-    draw: (plan) => draw(plan),
-    tick: async () => {
-      encodes += 1;
-      await step(Math.min(0.85, 0.2 + encodes * (settings.mode === "look" ? 0.11 : 0.06)));
-    },
+  const target = Math.max(1, settings.targetKB) * 1000;
+  /** Presses the image in one format. `from` and `to` are the part of the progress this takes. */
+  const pressAs = (format: OutputFormat, from: number, to: number, mayShrink = settings.targetAllowResize): Promise<Pressed> => {
+    const ground = isOpaqueFormat(format) ? settings.background : null;
+    let encodes = 0;
+    const work: Work = {
+      format,
+      settings: { ...settings, targetAllowResize: mayShrink },
+      plan: basePlan,
+      draw: (plan) => draw(plan, ground),
+      tick: async () => {
+        encodes += 1;
+        await step(from + (to - from) * Math.min(1, encodes * (settings.mode === "look" ? 0.17 : 0.09)));
+      },
+    };
+    // An untouched image that is already below the wanted size in its own format is never shrunk:
+    // when no re-encode fits, the "keep the original" rule below hands back the source file.
+    const originalFits = input.sourceFormat === format && isIdentityPlan(basePlan, srcWidth, srcHeight) && input.original.size <= target;
+    return settings.mode === "quality" ? pressByQuality(work) : settings.mode === "look" ? pressByLook(work, judgeOf) : pressBySize(work, originalFits);
+  };
+  const pressAll = () => {
+    const plain = draw(basePlan, null);
+    const formats = candidates(support, isTransparent(plain));
+    releaseCanvas(plain);
+    const part = 0.65 / formats.length;
+    return pressBest({
+      formats,
+      mode: settings.mode,
+      plan: basePlan,
+      press: (format, index, mayShrink) => pressAs(format, 0.2 + index * part, 0.2 + (index + 1) * part, settings.targetAllowResize && mayShrink),
+      lossless: async (best) => {
+        // What the other formats were made from is this very picture, unless it had to shrink.
+        const canvas = best.plan === basePlan ? best.canvas : draw(basePlan, null);
+        const { size } = await encode(canvas, "png", 100);
+        if (canvas !== best.canvas) releaseCanvas(canvas);
+        return size;
+      },
+      similarity: ({ canvas, blob }) => judgeOf(canvas).compare(blob),
+      drop: ({ canvas }) => releaseCanvas(canvas),
+    });
   };
 
-  const target = Math.max(1, settings.targetKB) * 1000;
-  // An untouched image that is already below the wanted size in its own format is never shrunk:
-  // when no re-encode fits, the "keep the original" rule below hands back the source file.
-  const originalFits = input.sourceFormat === format && isIdentityPlan(basePlan, srcWidth, srcHeight) && input.original.size <= target;
-  const pressed = settings.mode === "quality" ? await pressByQuality(work) : settings.mode === "look" ? await pressByLook(work, judgeOf) : await pressBySize(work, originalFits);
+  await step(0.12);
+  const { sourceFormat: src } = input;
+  const only = resolveOutputFormat(settings.format, src, support);
+  const pressed: Pressed & { format: OutputFormat; tried: Trial[] } = settings.format === "best" ? await pressAll() : { ...(await pressAs(only, 0.2, 0.85)), format: only, tried: [] };
 
   await step(0.88);
-  const { plan, canvas } = pressed;
+  const { plan, canvas, format, tried } = pressed;
   let { blob, quality, colors } = pressed;
   // "188 colours" on a picture that had 3 and kept them all said something that did not happen.
   if (colors !== null && keptEveryColour(blob)) colors = null;
@@ -164,16 +160,16 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   // Never hand back a bigger file when nothing about the image was meant to change.
   // With "Original", a WebP or AVIF this browser cannot write is converted; if that does not make it smaller,
   // the original file is the better answer. An animation is kept as it is, since re-encoding leaves one still frame.
-  const src = input.sourceFormat;
-  const keepable: OutputFormat | null = src === format ? format : settings.format === "original" && (src === "webp" || src === "avif") ? src : null;
+  const mayStay = src === format || settings.format === "best" || (settings.format === "original" && (src === "webp" || src === "avif"));
   const originalOk = settings.mode !== "target" || input.original.size <= target;
   const bytes = new Uint8Array(await input.original.arrayBuffer());
   const before = readBytes(bytes);
-  if (keepable && isIdentityPlan(plan, srcWidth, srcHeight) && originalOk) {
+  const moves = isAnimated(bytes);
+  if (mayStay && isWritable(src) && isIdentityPlan(plan, srcWidth, srcHeight) && originalOk) {
     // The picture stays as it is; camera, place and notes do not.
-    const clean = new Blob([withoutContents(bytes) ?? bytes], { type: OUTPUT_MIME[keepable] });
-    if (blob.size >= clean.size || (src === format && (await isAnimated(input.original, src)))) {
-      outFormat = keepable;
+    const clean = new Blob([withoutContents(bytes) ?? bytes], { type: OUTPUT_MIME[src] });
+    if (blob.size >= clean.size || moves) {
+      outFormat = src;
       blob = clean;
       keptOriginal = true;
       quality = null;
@@ -196,7 +192,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     for (const [index, width] of list.entries()) {
       await step(0.9 + (0.08 * index) / list.length);
       // The full width is the image itself, pressed above.
-      widths.push(width === plan.outWidth && outFormat === format ? { blob, width, height: plan.outHeight, format } : await make(width, format, background, pressed.quality ?? 100, pressed.colors));
+      const ground = isOpaqueFormat(format) ? settings.background : null;
+      widths.push(width === plan.outWidth && outFormat === format ? { blob, width, height: plan.outHeight, format } : await make(width, format, ground, pressed.quality ?? 100, pressed.colors));
     }
     if (settings.widths.fallback && (format === "webp" || format === "avif")) {
       const transparent = isTransparent(canvas);
@@ -211,8 +208,27 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   releaseCanvas(canvas);
   await step(0.99);
 
-  const goalMet = pressed.goalMet === null ? null : pressed.goalMet || (keptOriginal && originalOk);
+  const reached = pressed.goalMet !== false || keptOriginal;
   // Read again from the finished file: "removed" is only said about what is really gone.
   const after = await readContents(blob);
-  return { blob, width, height, format: outFormat, quality, colors, goalMet, score, keptOriginal, widths, fallback, before, after, thumb, srcWidth, srcHeight };
+  return {
+    blob,
+    width,
+    height,
+    format: outFormat,
+    quality,
+    colors,
+    missed: reached ? null : settings.mode === "target" ? "size" : "look",
+    score,
+    keptOriginal,
+    animation: moves ? (keptOriginal ? "kept" : "lost") : null,
+    tried,
+    widths,
+    fallback,
+    before,
+    after,
+    thumb,
+    srcWidth,
+    srcHeight,
+  };
 }

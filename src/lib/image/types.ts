@@ -6,7 +6,8 @@ export type SourceFormat = "jpeg" | "png" | "webp" | "avif" | "gif" | "bmp" | "s
 /** Formats ImagePress can write (AVIF and WebP only where the browser can encode them). */
 export type OutputFormat = "jpeg" | "png" | "webp" | "avif";
 
-export type FormatChoice = OutputFormat | "original";
+/** A format for all, the one each image came in, or the one that turns out best for each image. */
+export type FormatChoice = OutputFormat | "original" | "best";
 /**
  * How the weight of an image is decided: by a fixed encoder quality, by the lowest quality that still
  * looks the same, or by a size the file has to fit in.
@@ -110,6 +111,14 @@ export interface Variant {
   format: OutputFormat;
 }
 
+/** What the image weighed in one format, while the best one was looked for. */
+export interface Trial {
+  format: OutputFormat;
+  bytes: number;
+  /** How alike it looked, 0 to 100. Only measured when a size was asked for, since then the looks decide. */
+  score: number | null;
+}
+
 export interface ProcessOutput {
   blob: Blob;
   width: number;
@@ -119,12 +128,16 @@ export interface ProcessOutput {
   quality: number | null;
   /** Palette size for reduced-colour PNG, otherwise `null`. */
   colors: number | null;
-  /** Whether the wanted size or the wanted look was reached; `null` when none was wanted. */
-  goalMet: boolean | null;
+  /** What was asked for and could not be reached. */
+  missed: "size" | "look" | null;
   /** How alike the result looks, 0 to 100. `null` when this browser could not measure it. */
   score: number | null;
   /** The picture was returned untouched, because pressing would not have made it lighter. */
   keptOriginal: boolean;
+  /** The file was an animation: left as it was, or down to its first frame, which is all a browser can write. */
+  animation: "kept" | "lost" | null;
+  /** Every format that was tried, when the best one was looked for. */
+  tried: Trial[];
   /** The responsive set, narrowest first. Empty unless it was asked for. */
   widths: Variant[];
   fallback: Variant | null;

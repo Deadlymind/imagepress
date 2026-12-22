@@ -1,17 +1,18 @@
 "use client";
 import { ArrowDownToLine, Copy } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { type CSSProperties, useSyncExternalStore } from "react";
 import { Notes } from "@/components/notes";
 import { t } from "@/i18n";
 import { copy, SendMenu } from "@/kit";
 import type { DockItem } from "@/lib/dock/store";
 import { listOf, pixels, strengthOf } from "@/lib/dock/words";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatScore } from "@/lib/format";
 import type { Parcel } from "@/lib/image/export";
 import { factsOf } from "@/lib/image/facts";
 import { FORMAT_LABEL, OUTPUT_MIME } from "@/lib/image/formats";
 import { displayName } from "@/lib/image/samples";
 import { LIMITS } from "@/lib/image/settings";
+import type { ProcessOutput } from "@/lib/image/types";
 import { useLocale } from "@/use-locale";
 import { Group, RangeField, Switch } from "./fields";
 import type { Dock } from "./use-dock";
@@ -21,6 +22,33 @@ interface ImageSheetProps {
   item: DockItem;
   parcel: Parcel | null;
   onDownload: (id: string) => void;
+}
+
+/** What the image weighed in each format, on one scale. The red one was kept. */
+function Trials({ output: { tried, format, keptOriginal, animation } }: { output: ProcessOutput }) {
+  const lang = useLocale();
+  const most = Math.max(...tried.map(({ bytes }) => bytes));
+  return (
+    <Group title={t("Tried in each format")}>
+      <ul className="tried nums">
+        {tried.map((one) => {
+          const kept = !keptOriginal && one.format === format;
+          return (
+            <li key={one.format} data-kept={kept || undefined} style={{ "--share": one.bytes / most } as CSSProperties}>
+              <span translate="no">{FORMAT_LABEL[one.format]}</span>
+              <i aria-hidden="true" />
+              <span>
+                <b data-weight={one.bytes}>{formatBytes(one.bytes, lang)}</b>
+                {one.score === null ? null : <small>{t("similarity {score}", { score: formatScore(one.score, lang) })}</small>}
+                {kept ? <span className="plain">This one was kept</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {keptOriginal && animation === null ? <p className="hint">The original is lighter than any of these, so it stays.</p> : null}
+    </Group>
+  );
 }
 
 /** Everything about the one image under the press: its own quality, what the file says, and how it is saved. */
@@ -58,7 +86,10 @@ export function ImageSheet({ dock, item, parcel, onDownload }: ImageSheetProps) 
             </div>
           ) : null}
         </dl>
+        {output?.animation ? <p className="hint">{output.animation === "kept" ? "Browsers can only write still pictures, so this animation stays as it was." : "Browsers can only write still pictures, so only the first frame was kept."}</p> : null}
       </section>
+
+      {output && output.tried.length > 1 ? <Trials output={output} /> : null}
 
       <section className="group">
         <Switch

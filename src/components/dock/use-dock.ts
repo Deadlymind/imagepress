@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { plural } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { type How, toast, useDraft, useHistory } from "@/kit";
 import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
 import { BATCH, BATCH_VERSION, type KeptBatch } from "@/lib/dock/saved";
@@ -20,14 +20,17 @@ export interface DockDocument {
 }
 
 const nobody: ReadonlySet<string> = new Set();
-const NO_WISH: Arrival = { samples: null, quality: null, expecting: false };
+const NO_WISH: Arrival = { samples: null, quality: null, best: false, expecting: false };
 /** A slider that is still moving should not start a run at every step. */
 const SETTLE = 120;
 
 function sayLeftOut(files: readonly File[], text: string): void {
   if (!files.length) return;
-  const names = files.slice(0, 3).map(displayName).join(", ");
-  toast.error(text, { description: files.length > 3 ? `${names}…` : names });
+  const some = files.slice(0, 3).map(displayName).join(", ");
+  const names = files.length > 3 ? `${some}…` : some;
+  // The files of an iPhone are the ones people wonder about most.
+  const heic = files.some(({ name }) => /\.hei[cf]$/i.test(name));
+  toast.error(text, { description: heic ? t("{names}. Most browsers cannot open HEIC photos. Save them as JPEG first.", { names }) : names });
 }
 
 export function useDock() {
@@ -133,7 +136,10 @@ export function useDock() {
       const { list: present } = now.current;
       const there = new Set(present.flatMap(({ id }) => store.source(id)?.file ?? []).map((file) => sampleOf(file)?.id));
       const items = await takeSamples(SAMPLES.filter(({ id }) => !there.has(id)));
-      if (!items.length) return;
+      if (!items.length) {
+        toast.info("Those images are already in the list.");
+        return;
+      }
       set((doc) => ({ ...doc, list: [...doc.list, ...items] }));
       select(items[0].id);
     } catch {
@@ -266,9 +272,10 @@ export function useDock() {
         // Asked for and not there is worth a word; a first visit without a connection just starts empty.
         if (!fresh.length && wish.samples) toast.error("The sample images could not be loaded.");
       }
-      if (wish.samples) window.history.replaceState(window.history.state, "", withoutWish(window.location.href));
+      if (wish.samples || wish.best) window.history.replaceState(window.history.state, "", withoutWish(window.location.href));
       const start = fresh.length ? fresh : last;
-      reset({ settings: now.current.settings, list: start });
+      const held = now.current.settings;
+      reset({ settings: wish.best ? { ...held, format: "best", recipe: null } : held, list: start });
       setCounted(new Set((found.current?.items ?? []).flatMap((item) => (item.counted ? [item.id] : []))));
       select(start[0]?.id ?? null);
       untouched.current = start === last ? last : null;

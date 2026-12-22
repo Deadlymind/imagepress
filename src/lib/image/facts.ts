@@ -11,13 +11,13 @@ export interface Fact {
 }
 
 /** "67.9021° N, 14.0039° E": precise to about ten metres, like the file. */
-export function placeText({ latitude, longitude }: Place, lang = locale()): string {
+function placeText({ latitude, longitude }: Place, lang = locale()): string {
   const part = (value: number, plus: string, minus: string) => `${Math.abs(value).toLocaleString(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}° ${value < 0 ? minus : plus}`;
   return `${part(latitude, "N", "S")}, ${part(longitude, "E", "W")}`;
 }
 
 /** The camera's clock has no time zone, so none is assumed. */
-export function takenText(taken: string, lang = locale()): string {
+function takenText(taken: string, lang = locale()): string {
   return new Date(`${taken}Z`).toLocaleString(lang === "en" ? "en-GB" : lang, { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
 }
 

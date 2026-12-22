@@ -13,7 +13,6 @@ export const SAMPLES: readonly SampleImage[] = [
   { id: "table", file: "tide-table.png", type: "image/png" },
   { id: "poster", file: "shoal-poster.svg", type: "image/svg+xml" },
 ];
-export const PHOTO = "/samples/fjord-cabins.jpg";
 export const PHOTO_SMALL = "/samples/fjord-cabins-small.webp";
 
 // The file object, not its name or type, tells a bundled sample from a user's file.
@@ -60,4 +59,3 @@ export function loadSample(sample: SampleImage): Promise<File> {
   return file;
 }
 
-export const loadSamples = (): Promise<File[]> => Promise.all(SAMPLES.map(loadSample));

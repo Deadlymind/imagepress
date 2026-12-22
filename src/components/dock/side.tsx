@@ -1,7 +1,12 @@
 "use client";
 import { X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect } from "react";
 import { t } from "@/i18n";
+import { tally } from "@/lib/dock/stores";
+import type { Totals } from "@/lib/dock/totals";
+import { verdictOf } from "@/lib/dock/words";
+import { useStored } from "@/lib/stored";
+import { useLocale } from "@/use-locale";
 
 export type Tab = "all" | "one";
 const TABS: readonly { id: Tab; label: string }[] = [
@@ -13,14 +18,16 @@ interface SideProps {
   sheet: RefObject<HTMLElement | null>;
   tab: Tab;
   onTab: (tab: Tab) => void;
-  /** What the batch weighs now, for phones, where the sheet lies over the scale. */
-  now: string;
+  /** For small screens, where the sheet lies over the scale. */
+  totals: Totals;
   all: ReactNode;
   one: ReactNode;
 }
 
 /** The settings: a column beside the list, and a sheet from below on phones. */
-export function Side({ sheet, tab, onTab, now, all, one }: SideProps) {
+export function Side({ sheet, tab, onTab, totals, all, one }: SideProps) {
+  const lang = useLocale();
+  const { figure, headline } = verdictOf(totals, useStored(tally), lang);
   useEffect(() => {
     // A sheet that is open while the window grows becomes the column again.
     const wide = window.matchMedia("(min-width: 1001px)");
@@ -48,7 +55,6 @@ export function Side({ sheet, tab, onTab, now, all, one }: SideProps) {
               </button>
             ))}
           </div>
-          <p className="side-now nums">{now}</p>
           <button type="button" className="icon-btn side-close" popoverTarget="settings" popoverTargetAction="hide" aria-label={t("Close the settings")}>
             <X size={21} strokeWidth={1.9} aria-hidden="true" />
           </button>
@@ -60,6 +66,16 @@ export function Side({ sheet, tab, onTab, now, all, one }: SideProps) {
           <div role="tabpanel" id="panel-one" aria-labelledby="tab-one" hidden={tab !== "one"}>
             {one}
           </div>
+        </div>
+        {/* The scale itself, below the sheet, is what screen readers hear. */}
+        <div className="side-foot on-steel nums" aria-hidden="true" style={{ "--left": totals.before ? Math.min(1, totals.after / totals.before) : 0 } as CSSProperties}>
+          <div className="weight-bar">
+            <i />
+          </div>
+          <p>
+            <b>{figure}</b>
+            <span>{headline}</span>
+          </p>
         </div>
       </div>
     </aside>

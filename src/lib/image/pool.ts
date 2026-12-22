@@ -1,5 +1,6 @@
+import { CancelledError } from "./cancelled";
 import { decodeOnMain, toTransferableBitmap, type Decoded } from "./decode";
-import { CancelledError, processImage } from "./pipeline";
+import { processImage } from "./pipeline";
 import { canUseWorkers } from "./support";
 import type { EncodeSettings, EncoderSupport, JobRequest, ProcessOutput, SourceFormat, WorkerResponse } from "./types";
 
