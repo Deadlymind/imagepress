@@ -15,47 +15,29 @@ export function formatPercent(percent: number, lang = locale()): string {
   return format.format(percent / 100);
 }
 
-/** Format an already scaled size without changing the measurement or precision. The number and its unit stay on one line. */
-function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
-  if (lang === "en") return `${value.toFixed(digits)}\u00a0${unit}`;
+/** Format an already scaled size without changing the measurement or precision. */
+export function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
+  if (lang === "en") return `${value.toFixed(digits)} ${unit}`;
   const key = `${lang}-${unit}-${digits}`;
   let format = sizeFormats.get(key);
   if (!format) {
     format = new Intl.NumberFormat(lang, {
-      style: "unit",
-      unit: units[unit],
-      // In Arabic the short megabyte has two letters, but the short kilobyte is a whole word. The narrow forms are alike.
-      unitDisplay: lang === "ar" ? "narrow" : "short",
-      useGrouping: false,
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
+      style: "unit", unit: units[unit], useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits,
     });
     sizeFormats.set(key, format);
   }
-  return format.format(value).replaceAll(" ", "\u00a0");
+  return format.format(value);
 }
 
-/** Formats a byte count. 1 KB is 1000 bytes, as on the packaging of every disk and in the size limits of most websites. */
+/** Formats a byte count the way file managers do: 1 KB = 1024 bytes. */
 export function formatBytes(bytes: number, lang = locale()): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
-  if (bytes < 1000) return formatSize(bytes, "B", 0, lang);
-  const kb = bytes / 1000;
-  // 999.6 KB would be printed as "1000 KB".
-  if (kb < 999.5) return formatSize(kb, "KB", kb < 9.95 ? 1 : 0, lang);
-  const mb = kb / 1000;
-  if (mb < 999.5) return formatSize(mb, "MB", mb < 9.995 ? 2 : 1, lang);
-  return formatSize(mb / 1000, "GB", 2, lang);
-}
-
-/** A round weight, as on the marks of a scale: "2 MB", "1.5 MB", "250 KB". */
-export function formatMark(bytes: number, lang = locale()): string {
-  const [value, unit] = bytes < 1000 ? [bytes, "B" as const] : bytes < 1_000_000 ? [bytes / 1000, "KB" as const] : bytes < 1e9 ? [bytes / 1_000_000, "MB" as const] : [bytes / 1e9, "GB" as const];
-  return formatSize(value, unit, Number.isInteger(Math.round(value * 1000) / 1000) ? 0 : 1, lang);
-}
-
-/** A similarity score with one decimal, "98.8". Only a perfect copy gets a plain "100". */
-export function formatScore(score: number, lang = locale()): string {
-  return score >= 100 ? "100" : score.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (bytes < 1024) return formatSize(bytes, "B", 0, lang);
+  const kb = bytes / 1024;
+  if (kb < 1024) return formatSize(kb, "KB", kb < 10 ? 1 : 0, lang);
+  const mb = kb / 1024;
+  if (mb < 1024) return formatSize(mb, "MB", mb < 10 ? 2 : 1, lang);
+  return formatSize(mb / 1024, "GB", 2, lang);
 }
 
 /** Share of the original size that was removed, as a whole percentage. Negative when the file grew. */

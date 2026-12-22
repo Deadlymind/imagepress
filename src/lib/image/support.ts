@@ -1,12 +1,13 @@
-import { canvasToBlob, contextOf, createCanvas } from "./canvas";
+import { canvasToBlob, createCanvas } from "./pipeline";
 import type { EncoderSupport } from "./types";
 
 async function canEncode(mime: string): Promise<boolean> {
   try {
     const canvas = createCanvas(4, 4);
-    const context = contextOf(canvas);
-    context.fillStyle = "#d9301f";
-    context.fillRect(0, 0, 4, 4);
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!ctx) return false;
+    ctx.fillStyle = "#e11d48";
+    ctx.fillRect(0, 0, 4, 4);
     // Browsers silently fall back to PNG for formats they cannot write.
     const blob = await canvasToBlob(canvas, mime, 0.8);
     return blob.type === mime;

@@ -1,5 +1,15 @@
 import type { EncoderSupport, FormatChoice, OutputFormat, SourceFormat } from "./types";
 
+export const SOURCE_MIME: Record<SourceFormat, string> = {
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  avif: "image/avif",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+};
+
 export const OUTPUT_MIME: Record<OutputFormat, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
@@ -82,8 +92,6 @@ export function supportedFormat(format: OutputFormat, support: EncoderSupport, f
  * transparency and sharp edges.
  */
 export function resolveOutputFormat(choice: FormatChoice, source: SourceFormat, support: EncoderSupport): OutputFormat {
-  // Only the press can tell which one is best. Until it has, this is a guess for the example name.
-  if (choice === "best") return supportedFormat("webp", support);
   if (choice !== "original") return supportedFormat(choice, support);
   switch (source) {
     case "jpeg":

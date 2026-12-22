@@ -82,8 +82,7 @@ function svgLength(value: string | null): number {
 async function decodeSvg(file: Blob, resize: ResizeSettings): Promise<Decoded> {
   const doc = new DOMParser().parseFromString(await file.text(), "image/svg+xml");
   const root = doc.documentElement;
-  // The local name, because some programs write <svg:svg>.
-  if (root.localName !== "svg" || doc.querySelector("parsererror")) {
+  if (root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
     throw new Error("This SVG file could not be read.");
   }
   const viewBox = (root.getAttribute("viewBox") ?? "")
