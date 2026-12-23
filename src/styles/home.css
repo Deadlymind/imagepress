@@ -374,3 +374,17 @@
     font-size: 14px;
   }
 }
+
+/* Long words of other languages stay whole beside the photo. */
+@media (min-width: 900px) and (max-width: 1180px) {
+  html:not([lang="en"]) .luggage-side .h2 {
+    font-size: 34px;
+  }
+}
+
+/* The list of the questions beside them: the longest names stay whole. */
+@media (max-width: 1100px) {
+  html:is([lang="ru"], [lang="uk"]) .faq-index a {
+    font-size: 14.5px;
+  }
+}

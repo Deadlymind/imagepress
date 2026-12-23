@@ -557,3 +557,26 @@ input[type="range"]::-moz-range-thumb {
     min-height: 40px;
   }
 }
+
+/* On phones the two names share the row with the button that closes the settings, in every language. */
+.side-close {
+  flex: none;
+  margin-inline-start: auto;
+}
+@media (max-width: 480px) {
+  html:not([lang="en"]) .side-head {
+    gap: 8px;
+    padding-inline: 16px 8px;
+  }
+  html:not([lang="en"]) .side-tabs {
+    min-width: 0;
+    gap: 14px;
+  }
+  html:not([lang="en"]) .side-tabs button {
+    font-size: 15px;
+    line-height: 1.1;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}

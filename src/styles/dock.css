@@ -612,12 +612,16 @@ body:has(.dock) {
 }
 @media (min-width: 901px) and (max-width: 1080px) {
   .dock-bed .bed-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 28px;
+    grid-template-columns: auto minmax(132px, 1fr) minmax(0, auto);
+    column-gap: 24px;
   }
   .dock-bed .bed-doors {
     grid-column: auto;
     flex-wrap: nowrap;
+  }
+  /* While the press works, the words beside the figure need the place of the button that is no use yet. They had stood letter under letter. */
+  .dock-bed[data-working] .bed-save {
+    display: none;
   }
 }
 @media (max-width: 900px) {
