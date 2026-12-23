@@ -171,3 +171,54 @@ html[lang="pl"] button.p-2\.5 > span.text-sm {
   font-size: 13px;
   gap: 5px;
 }
+@media (max-width: 379px) {
+  html:not([lang="en"]) button.p-2\.5 {
+    padding: 8px;
+  }
+  html:not([lang="en"]) button.p-2\.5 > span.text-sm {
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  html:not([lang="en"]) [data-slot="select-value"] {
+    font-size: 12.5px;
+  }
+  html:not([lang="en"]) [data-slot="select-trigger"] {
+    gap: 2px;
+    padding-inline: 8px 4px;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) button.p-2\.5 > span.text-sm, html:not([lang="en"]) [data-slot="select-value"] {
+    font-size: 11.2px;
+  }
+  html:not([lang="en"]) button.p-2\.5 > span.text-sm > svg {
+    display: none;
+  }
+}
+
+/* The formats share their row by the length of their names. */
+html:not([lang="en"]) .grid.auto-cols-fr {
+  grid-auto-columns: minmax(min-content, 1fr);
+}
+html:not([lang="en"]) .grid.auto-cols-fr > button {
+  overflow-wrap: break-word;
+}
+
+/* On a tablet the header needs a little more room in Russian and Ukrainian. */
+@media (min-width: 768px) and (max-width: 860px) {
+  html:is([lang="ru"], [lang="uk"]) header .ms-auto.flex {
+    gap: 2px;
+  }
+  html:is([lang="ru"], [lang="uk"]) header nav a {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  html:is([lang="ru"], [lang="uk"]) header .ms-auto > a {
+    padding-inline: 7px;
+  }
+}
+
+/* The heading of a group stays whole beside its hint. */
+html:not([lang="en"]) .flex.items-baseline > h3 {
+  overflow-wrap: normal;
+}
