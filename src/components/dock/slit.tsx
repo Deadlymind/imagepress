@@ -18,6 +18,8 @@ const VIEWS: readonly { view: View; label: string }[] = [
 ];
 const FITS: Record<FitMode, "cover" | "contain" | "fill"> = { cover: "cover", contain: "contain", stretch: "fill" };
 const middle: Point = { x: 0, y: 0 };
+/** The grip with its words would cover more than half of a picture that is narrower on screen. */
+const ROOM_FOR_WORDS = 500;
 
 /** Shows a new picture only once it is decoded, so that the old one stays until then. */
 function useDecoded(address: string | undefined): string | undefined {
@@ -222,7 +224,7 @@ export function Slit({ store, item, resize, view, onView, large, onLarge, moved,
             <i className="slit-line" aria-hidden="true" />
             <div
               className="grip"
-              data-known={moved || undefined}
+              data-known={moved || (placed !== null && Math.min(stage.width, placed.width) < ROOM_FOR_WORDS) || undefined}
               role="slider"
               tabIndex={0}
               aria-label={t("Comparison position")}

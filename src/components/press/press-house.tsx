@@ -47,6 +47,8 @@ export function PressHouse({ before, children }: { before: number; children: Rea
   const quality = qualityAt(depth);
   const after = weighed?.bytes ?? before;
   const percent = percentSaved(before, after);
+  /** The plate is on its way down, and there is no figure yet. */
+  const first = !weighed && depth > 0 && status !== "failed";
 
   const grab = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !travel) return;
@@ -104,7 +106,7 @@ export function PressHouse({ before, children }: { before: number; children: Rea
               aria-valuemin={BOTTOM_QUALITY}
               aria-valuemax={TOP_QUALITY}
               aria-valuenow={quality}
-              aria-valuetext={t("Quality {quality}, {size}", { quality, size: weight })}
+              aria-valuetext={weighed?.quality === quality ? t("Quality {quality}, {size}", { quality, size: weight }) : t("Quality {quality}", { quality })}
               onKeyDown={byKey}
               onPointerDown={(event) => {
                 event.stopPropagation();
@@ -136,13 +138,13 @@ export function PressHouse({ before, children }: { before: number; children: Rea
             </p>
             <div className="bed-facts">
               <p>
-                <strong className="nums">{percent > 0 ? t("{percent} lighter than the original", { percent: formatPercent(percent) }) : t("The original, untouched")}</strong>
+                <strong className="nums">{first ? t("Working it out…") : percent > 0 ? t("{percent} lighter than the original", { percent: formatPercent(percent) }) : t("The original, untouched")}</strong>
               </p>
               <p className="nums">
                 {status === "failed"
                   ? t("The photo could not be loaded. Drag the plate to try again.")
                   : weighed?.score != null
-                    ? t("{size} before, similarity {score} of 100", { size: formatBytes(before), score: formatScore(weighed.score) })
+                    ? t("{size} before, quality {quality}, similarity {score}", { size: formatBytes(before), quality: weighed.quality, score: formatScore(weighed.score) })
                     : t("{size}, straight from the camera", { size: formatBytes(before) })}
               </p>
               <button type="button" className="text-btn" aria-busy={seeking} onClick={() => seek()}>

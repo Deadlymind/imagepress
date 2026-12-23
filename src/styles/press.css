@@ -171,9 +171,10 @@
 [dir="rtl"] .weight-bar i {
   transform-origin: right;
 }
+/* The words keep their place, however wide the figure is. */
 .bed-row {
   display: grid;
-  grid-template-columns: auto minmax(240px, 1fr) auto;
+  grid-template-columns: minmax(auto, 1fr) minmax(240px, 20rem) auto;
   align-items: center;
   gap: 18px 44px;
   padding-block: 20px 26px;
@@ -215,7 +216,7 @@
 }
 @media (max-width: 1080px) {
   .bed-row {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(auto, 1fr) minmax(0, 22rem);
   }
   .bed-doors {
     grid-column: 1 / -1;

@@ -11,6 +11,7 @@ import { OUTPUT_EXT, OUTPUT_MIME, resolveOutputFormat } from "@/lib/image/format
 import { dayOf, fillPattern } from "@/lib/image/naming";
 import { applyRecipe, BUILT_IN } from "@/lib/image/recipes";
 import { displayName } from "@/lib/image/samples";
+import { savedBytes } from "@/lib/image/weight";
 import { useStored } from "@/lib/stored";
 import { useLocale } from "@/use-locale";
 import { Bed } from "./bed";
@@ -84,6 +85,12 @@ function Workspace() {
     },
     [select],
   );
+  /** Goes to the next of these images, and to the first one again after the last. */
+  const show = (ids: readonly string[]) => {
+    const id = ids[(ids.indexOf(current?.id ?? "") + 1) % ids.length];
+    choose(id);
+    document.getElementById(`row-${id}`)?.focus();
+  };
   const step = (by: number) => {
     const next = list[list.findIndex((item) => item.id === current?.id) + by];
     if (!next) return;
@@ -122,7 +129,11 @@ function Workspace() {
     })),
   ]);
 
-  const most = Math.max(1, ...list.flatMap(({ id }) => [store.source(id)?.file.size ?? 0, store.row(id).result?.output.blob.size ?? 0]));
+  const weightOf = (id: string) => {
+    const result = store.row(id).result;
+    return result ? savedBytes(result.output) : 0;
+  };
+  const most = Math.max(1, ...list.flatMap(({ id }) => [store.source(id)?.file.size ?? 0, weightOf(id)]));
   const parcel = current ? (out.parcels.get(current.id) ?? null) : null;
   const exampleOf = (): string | null => {
     if (parcel) return parcel.name;
@@ -200,7 +211,7 @@ function Workspace() {
         one={current ? <ImageSheet dock={dock} item={current} parcel={parcel} onDownload={out.downloadOne} /> : <p className="hint side-none">Add an image to see what is in it.</p>}
       />
 
-      <Bed totals={totals} ready={out.ready} files={out.files} saving={out.saving} onSave={out.downloadAll} onStop={() => store.stopAll()} onApply={dock.apply} like={like} make={out.make} />
+      <Bed totals={totals} ready={out.ready} files={out.files} saving={out.saving} onSave={out.downloadAll} onStop={() => store.stopAll()} onApply={dock.apply} onShow={show} like={like} make={out.make} />
     </div>
   );
 }

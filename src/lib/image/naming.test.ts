@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filesOf, type Finished, parcelsOf } from "./export";
+import { countFiles, filesOf, type Finished, parcelsOf } from "./export";
 import { fillPattern, type NameFacts, safeStem, uniqueNames, unknownTokens } from "./naming";
 import { DEFAULT_SETTINGS } from "./settings";
 import type { ProcessOutput } from "./types";
@@ -48,7 +48,9 @@ describe("the list of files to save", () => {
     colors: null,
     missed: null,
     score: 98.8,
-    keptOriginal: false,
+    kept: null,
+    exact: false,
+    wanted: null,
     animation: null,
     tried: [],
     widths: [],
@@ -79,5 +81,13 @@ describe("the list of files to save", () => {
     const page = await files[3].blob.text();
     expect(page).toContain(parcels[0].markup ?? "nothing");
     expect(page).toContain("<h2>fjord-cabins.webp</h2>");
+    expect(countFiles(parcels)).toBe(4);
+  });
+
+  it("loses no file when an image is called what a width of another one is called", () => {
+    const widths = [{ blob: blob(5), width: 480, height: 320, format: "webp" as const }];
+    const film = photo({ format: "webp", animation: "moves" }, "fjord-480w.gif");
+    const files = filesOf(parcelsOf([photo({ widths }, "fjord.jpg"), film], "{name}", { ...DEFAULT_SETTINGS.widths, on: true }, "2026-12-22"));
+    expect(files.map(({ name }) => name)).toEqual(["fjord-480w.webp", "fjord-480w (2).webp", "pictures.html"]);
   });
 });

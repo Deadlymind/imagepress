@@ -1,6 +1,8 @@
 import { CancelledError } from "./cancelled";
 import { decodeOnMain, toTransferableBitmap, type Decoded } from "./decode";
 import { processImage } from "./pipeline";
+import { computePlan } from "./plan";
+import { sizeOf } from "./size";
 import { canUseWorkers } from "./support";
 import type { EncodeSettings, EncoderSupport, JobRequest, ProcessOutput, SourceFormat, WorkerResponse } from "./types";
 
@@ -16,16 +18,43 @@ export interface PoolJob {
 export type PoolEvent =
   | { type: "start"; id: string }
   | { type: "progress"; id: string; progress: number }
+  /** A small copy of the original, to be shown until the result is there. */
+  | { type: "thumb"; id: string; thumb: Blob }
   | { type: "done"; id: string; key: string; output: ProcessOutput }
   | { type: "error"; id: string; message: string }
   | { type: "cancelled"; id: string };
 
+interface QueuedJob extends PoolJob {
+  /** How many it has to hold at once, before or after. Not known until the head of the file is read. */
+  pixels?: number;
+}
+
 interface Slot {
   worker: Worker;
-  job: PoolJob | null;
+  job: QueuedJob | null;
   /** Set once the worker has answered at least one message, i.e. its script loaded. */
   alive: boolean;
 }
+
+/** An SVG, or a file that does not say how large it is. */
+const UNKNOWN = 4_000_000;
+
+/** Counts the larger one of picture and result, since both are in memory at the same time. */
+async function pixelsOf({ file, settings: { resize } }: PoolJob): Promise<number> {
+  const size = await sizeOf(file).catch(() => null);
+  if (!size?.width || !size.height) return UNKNOWN;
+  const { outWidth, outHeight } = computePlan(size.width, size.height, resize);
+  return Math.max(size.width * size.height, outWidth * outHeight);
+}
+
+/**
+ * Whether one more picture may go on the press. While it is worked on, each pixel takes about sixteen bytes, and four
+ * pictures of a hundred megapixels at once take more memory than most devices have. A huge one goes alone.
+ */
+export const hasRoom = (busy: readonly number[], next: number, room: number): boolean => !busy.length || busy.reduce((sum, one) => sum + one, next) <= room;
+
+/** Only Chrome and its relatives say how many gigabytes a device has. The others are taken for small ones. */
+const roomHere = () => (((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 4) >= 8 ? 100_000_000 : 50_000_000);
 
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -37,7 +66,8 @@ const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 export class EncoderPool {
   readonly size: number;
   private mode: "worker" | "main";
-  private queue: PoolJob[] = [];
+  private queue: QueuedJob[] = [];
+  private readonly room = roomHere();
   private slots: Slot[] = [];
   private mainJob: { job: PoolJob; cancelled: boolean } | null = null;
   private disposed = false;
@@ -59,8 +89,12 @@ export class EncoderPool {
   enqueue(job: PoolJob) {
     if (this.disposed) return;
     this.cancel(job.id, true);
-    this.queue.push(job);
-    this.pump();
+    const queued: QueuedJob = { ...job };
+    this.queue.push(queued);
+    void pixelsOf(job).then((pixels) => {
+      queued.pixels = pixels;
+      this.pump();
+    });
   }
 
   /** Stops a queued or running job. A running worker is terminated, which is the only way to interrupt an encode. */
@@ -114,6 +148,9 @@ export class EncoderPool {
       return;
     }
     while (this.queue.length > 0) {
+      // They go in the order they came, so that a large one is not passed by all the small ones behind it.
+      const [{ pixels }] = this.queue;
+      if (pixels === undefined || !hasRoom(this.slots.flatMap(({ job }) => (job ? [job.pixels ?? 0] : [])), pixels, this.room)) return;
       let slot = this.slots.find((s) => !s.job);
       if (!slot) {
         if (this.slots.length >= this.size) return;
@@ -195,6 +232,7 @@ export class EncoderPool {
     if (!job || job.id !== message.id) return;
     switch (message.type) {
       case "progress":
+      case "thumb":
         this.emit(message);
         return;
       case "need-decode":
@@ -248,6 +286,9 @@ export class EncoderPool {
           {
             onProgress: (progress) => {
               if (!current.cancelled) this.emit({ type: "progress", id: job.id, progress });
+            },
+            onThumb: (thumb) => {
+              if (!current.cancelled) this.emit({ type: "thumb", id: job.id, thumb });
             },
             checkCancelled: () => {
               if (current.cancelled) throw new CancelledError();

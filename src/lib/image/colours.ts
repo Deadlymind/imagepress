@@ -25,33 +25,44 @@ function isWideProfile(profile: Uint8Array): boolean {
 
 const PROFILE = "ICC_PROFILE\0";
 
-export function isWide(bytes: Uint8Array): boolean {
+/** The colour profile of a file, unpacked, or null when it has none. */
+export function profileOf(bytes: Uint8Array): Uint8Array | null {
   try {
     if (isJpeg(bytes)) {
       // Large profiles are spread over several segments, each with its number and their count in front.
       const parts = jpegSegments(bytes).segments.filter(({ marker, data }) => marker === 0xe2 && startsWith(data, PROFILE));
-      return isWideProfile(join(parts.map(({ data }) => data.subarray(PROFILE.length + 2))));
+      return parts.length ? join(parts.map(({ data }) => data.subarray(PROFILE.length + 2))) : null;
     }
     if (isPng(bytes)) {
-      const chunks = pngChunks(bytes);
-      // The short form wins over the profile.
-      const short = chunks.find(({ type }) => type === "cICP");
-      if (short) return WIDE_SETS.has(short.data[0]);
-      const long = chunks.find(({ type }) => type === "iCCP");
+      const chunk = pngChunks(bytes).find(({ type }) => type === "iCCP");
       // A name, a zero, the kind of compression, and the compressed profile.
-      return long !== undefined && isWideProfile(unzlibSync(long.data.subarray(long.data.indexOf(0) + 2)));
+      return chunk ? unzlibSync(chunk.data.subarray(chunk.data.indexOf(0) + 2)) : null;
     }
-    if (isWebp(bytes)) {
-      const chunk = webpChunks(bytes).find(({ type }) => type === "ICCP");
-      return chunk !== undefined && isWideProfile(chunk.data);
-    }
-    if (isHeif(bytes)) return heifColours(bytes).some((box) => (startsWith(box, "nclx") ? WIDE_SETS.has((box[4] << 8) | box[5]) : isWideProfile(box.subarray(4))));
+    if (isWebp(bytes)) return webpChunks(bytes).find(({ type }) => type === "ICCP")?.data ?? null;
+    if (isHeif(bytes)) return heifColours(bytes).find((box) => !startsWith(box, "nclx"))?.subarray(4) ?? null;
   } catch {
     // A damaged profile: browsers fall back to sRGB too.
   }
-  return false;
+  return null;
 }
 
-/** The colour profile stands near the start in every format, so not all of a file has to be read. */
-const HEAD = 2_000_000;
-export const hasWideColours = async (file: Blob) => isWide(new Uint8Array(await file.slice(0, HEAD).arrayBuffer()));
+/**
+ * Whether the numbers in the file are the ones a canvas gets to hold: eight bits per channel in the usual colours. All
+ * others are turned into something else when the browser draws them, if only by a hair.
+ */
+export function isUsual(bytes: Uint8Array): boolean {
+  if (isHeif(bytes) || profileOf(bytes)) return false;
+  if (!isPng(bytes)) return true;
+  const has = new Set(pngChunks(bytes).map(({ type }) => type));
+  return bytes[24] <= 8 && !has.has("iCCP") && !has.has("cICP") && (has.has("sRGB") || (!has.has("gAMA") && !has.has("cHRM")));
+}
+
+export function isWide(bytes: Uint8Array): boolean {
+  // The short form wins over the profile.
+  const [short] = isPng(bytes) ? pngChunks(bytes).filter(({ type }) => type === "cICP") : [];
+  if (short) return WIDE_SETS.has(short.data[0]);
+  if (isHeif(bytes) && heifColours(bytes).some((box) => startsWith(box, "nclx") && WIDE_SETS.has((box[4] << 8) | box[5]))) return true;
+  const profile = profileOf(bytes);
+  return profile !== null && isWideProfile(profile);
+}
+

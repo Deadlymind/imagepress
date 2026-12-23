@@ -1,17 +1,19 @@
-import type { EncoderSupport, FormatChoice, OutputFormat, SourceFormat } from "./types";
+import type { EncoderSupport, FileFormat, FormatChoice, OutputFormat, SourceFormat } from "./types";
 
-export const OUTPUT_MIME: Record<OutputFormat, string> = {
+export const OUTPUT_MIME: Record<FileFormat, string> = {
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
   avif: "image/avif",
+  gif: "image/gif",
 };
 
-export const OUTPUT_EXT: Record<OutputFormat, string> = {
+export const OUTPUT_EXT: Record<FileFormat, string> = {
   jpeg: "jpg",
   png: "png",
   webp: "webp",
   avif: "avif",
+  gif: "gif",
 };
 
 export const FORMAT_LABEL: Record<SourceFormat, string> = {

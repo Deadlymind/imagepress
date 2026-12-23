@@ -2,7 +2,7 @@
 import { type AsyncZippable, zip } from "fflate";
 import { OUTPUT_EXT } from "./formats";
 import { markupPage, pictureMarkup } from "./markup";
-import { type NameFacts, fillPattern, uniqueNames } from "./naming";
+import { fillPattern, type NameFacts, uniqueNames } from "./naming";
 import type { ProcessOutput, WidthSettings } from "./types";
 
 export interface Finished {
@@ -54,11 +54,17 @@ export function parcelsOf(finished: readonly Finished[], pattern: string, widths
   });
 }
 
+/** How many files go out for these images, with the page of markup. */
+export const countFiles = (parcels: readonly Parcel[]): number => parcels.reduce((sum, { files }) => sum + files.length, 0) + Number(parcels.some(({ markup }) => markup !== null));
+
 /** The files of several images, with a page of markup when there are responsive sets among them. */
 export function filesOf(parcels: readonly Parcel[]): ExportFile[] {
   const sets = parcels.flatMap(({ name, markup }) => (markup ? [{ name, markup }] : []));
   const files = parcels.flatMap((parcel) => parcel.files);
-  return sets.length ? [...files, { name: "pictures.html", blob: new Blob([markupPage(sets)], { type: "text/html" }) }] : files;
+  if (sets.length) files.push({ name: "pictures.html", blob: new Blob([markupPage(sets)], { type: "text/html" }) });
+  // An image can be called what a width of another one is called. In a ZIP the second would take the place of the first.
+  const names = uniqueNames(files.map(({ name }) => name));
+  return files.map(({ blob }, index) => ({ name: names[index], blob }));
 }
 
 /** Packs files into a ZIP. Images are already compressed, so they are stored without deflating. */

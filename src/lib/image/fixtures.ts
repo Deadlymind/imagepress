@@ -116,6 +116,10 @@ export function avif(tiff: Uint8Array, xmp: string): Uint8Array {
   return join([build(front), box("mdat", picture, exifItem, xmpItem)]);
 }
 
+/** An AVIF that only says how large its pictures are: the picture itself, a small copy and so on. */
+export const avifOfSize = (...sizes: readonly (readonly [width: number, height: number])[]) =>
+  join([box("ftyp", latin("avif"), u32(0), latin("mif1avif")), box("meta", u32(0), box("hdlr", new Uint8Array(24)), box("iprp", box("ipco", ...sizes.map(([width, height]) => box("ispe", u32(0), u32(width), u32(height))))))]);
+
 /** An AVIF in which nothing stands but what it says about its colours. */
 export const avifWithColours = (...content: Uint8Array[]) =>
   join([box("ftyp", latin("avif"), u32(0), latin("avifmif1")), box("meta", u32(0), box("hdlr", new Uint8Array(24)), box("iprp", box("ipco", box("ispe", new Uint8Array(12)), box("colr", ...content))))]);

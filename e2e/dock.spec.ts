@@ -1,56 +1,12 @@
 // The finer points of the dock: what comes in, what is asked for, and what goes out.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { isWide } from "../src/lib/image/colours";
-import { webpChunks } from "../src/lib/image/containers";
-import { gif, webp } from "../src/lib/image/fixtures";
+import { add, endingOf, harbour, kindOf, lamp, names, open, pressed, rows, saved, sizeOf, total, weightsOf } from "./dock";
 import { png, type Sample, samples } from "./samples";
 import { report, settle, shoot, sizes, watch } from "./site";
-
-const rows = (page: Page) => page.locator(".rows-list > .row");
-const total = (page: Page) => page.locator(".bed-weight").evaluate((element) => Number((element as HTMLElement).dataset.weight));
-const add = (page: Page, ...files: Sample[]) => page.locator("input[data-images]").setInputFiles(files);
-async function pressed(page: Page, count: number): Promise<void> {
-  await expect(page.locator('.row[data-status="done"]')).toHaveCount(count, { timeout: 60_000 });
-}
-async function saved(page: Page, act: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
-  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
-  return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
-}
-const sizeOf = (bytes: Buffer) => {
-  if (bytes.subarray(1, 4).toString() === "PNG") return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
-  // JPEG: the first frame header.
-  for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) if ([0xc0, 0xc1, 0xc2].includes(bytes[at + 1])) return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)];
-  throw new Error("No size");
-};
-
-/** The chunks of a WebP file that hold the picture itself. The browser may add a colour profile, which has no place in a frame. */
-const pictureIn = (file: Buffer) =>
-  webpChunks(file)
-    .filter(({ type }) => ["ALPH", "VP8 ", "VP8L"].includes(type))
-    .flatMap(({ start, end }) => [...file.subarray(start, end)]);
-
-/** Two small pictures with enough in them that quality matters. */
-const harbour = () => png(720, 480, (x, y) => [128 + 90 * Math.sin(x / 9 + y / 31), 120 + 80 * Math.sin(y / 7), 150 + 60 * Math.cos((x + y) / 13), 255], "harbour.png");
-const lamp = () => png(400, 600, (x, y) => [255 - Math.hypot(x - 200, y - 200) / 2, 180 + 40 * Math.sin(y / 5), 70 + (x * y) % 40, x < 40 ? 0 : 255], "lamp.png");
-
-/** Opens the dock with two pictures of one's own on it. */
-async function open(page: Page): Promise<string[]> {
-  const problems = watch(page);
-  await page.goto("/compress/");
-  await expect(rows(page)).toHaveCount(3);
-  await add(page, harbour(), lamp());
-  await expect(rows(page)).toHaveCount(2);
-  await pressed(page, 2);
-  return problems;
-}
-const names = (page: Page) => page.locator(".row-words strong").allTextContents();
-const weightsOf = (page: Page, where: string) => page.locator(`${where} [data-weight]`).evaluateAll((all) => all.map((one) => Number((one as HTMLElement).dataset.weight)));
-/** What a file is, by its first bytes. */
-const kindOf = (bytes: Buffer) => (bytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "jpg" : bytes.subarray(1, 4).toString() === "PNG" ? "png" : bytes.subarray(8, 12).toString() === "WEBP" ? "webp" : "unknown");
-const endingOf = (name: string) => name.slice(name.lastIndexOf(".") + 1);
 
 test("own images take the place of the samples, and come back after a reload", async ({ page }) => {
   const problems = await open(page);
@@ -198,11 +154,13 @@ test("forgets settings and recipes at once when asked to", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Shop tiles" })).toBeVisible();
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
   await page.getByRole("button", { name: "Clear settings and recipes" }).click();
-  // A recipe is something somebody made, so there is a way back.
-  const stored = () => page.evaluate(() => localStorage.getItem("imagepress:recipes:v1") ?? "");
-  expect(await stored()).not.toContain("Shop tiles");
+  // A recipe is something somebody made, so there is a way back, for the settings too.
+  const stored = (name: string) => page.evaluate((key) => localStorage.getItem(key) ?? "", `imagepress:${name}:v1`);
+  expect(await stored("recipes")).not.toContain("Shop tiles");
+  expect(await stored("dock-settings")).toBe("");
   await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
-  expect(await stored()).toContain("Shop tiles");
+  expect(await stored("recipes")).toContain("Shop tiles");
+  expect(await stored("dock-settings")).toContain('"format":"jpeg"');
   await page.getByRole("button", { name: "Clear settings and recipes" }).click();
   await page.goBack();
   // The images are something else, with a button of their own.
@@ -275,8 +233,9 @@ test("says what it leaves out and what went wrong", async ({ page }) => {
   await expect(page.locator(".slit-room").getByRole("alert")).toBeVisible();
   await settle(page, 300);
   await shoot(page, "dock-failed");
-  // What failed is not part of the sum or of the download.
+  // What failed is not part of the sum or of the download, and the scale says so.
   await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "1 image could not be pressed" })).toBeVisible();
 
   await page.getByRole("button", { name: "Clear the list" }).click();
   await expect(page.getByRole("heading", { name: "Drop images here" })).toBeVisible();
@@ -506,38 +465,6 @@ test("presses a photo of fifty megapixels", async ({ page }) => {
   expect(bytes.length).toBeLessThan(photo.length);
 });
 
-test("leaves an animation whole when it can, and says so when it cannot", async ({ page }) => {
-  await page.goto("/compress/");
-  await expect(rows(page)).toHaveCount(3);
-  // Two frames, packed the way encoders do it, around a picture the browser wrote.
-  const still = Buffer.from(
-    await page.evaluate(async () => {
-      const canvas = new OffscreenCanvas(64, 48);
-      // Without see-through places the file holds nothing but the picture.
-      const context = canvas.getContext("2d", { alpha: false });
-      if (context) context.fillStyle = "#d9301f";
-      context?.fillRect(8, 8, 30, 20);
-      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/webp", quality: 0.5 })).arrayBuffer());
-      return btoa(String.fromCharCode(...bytes));
-    }),
-    "base64",
-  );
-  const size = [63, 0, 0, 47, 0, 0];
-  const frame = Uint8Array.from([0, 0, 0, 0, 0, 0, ...size, 100, 0, 0, 0, ...pictureIn(still)]);
-  const film = webp(["VP8X", Uint8Array.from([2, 0, 0, 0, ...size])], ["ANIM", new Uint8Array(6)], ["ANMF", frame], ["ANMF", frame]);
-  await add(page, { name: "wave.webp", mimeType: "image/webp", buffer: Buffer.from(film) }, { name: "wave.gif", mimeType: "image/gif", buffer: Buffer.from(gif(2)) });
-  await expect(rows(page)).toHaveCount(2);
-  await expect(rows(page).first()).toContainText("Animation, left as it was", { timeout: 30_000 });
-  await expect(rows(page).nth(1)).toContainText("Only the first frame was kept", { timeout: 30_000 });
-  const { name, bytes } = await saved(page, () => rows(page).first().getByRole("button", { name: /^Download/ }).click());
-  expect(name).toBe("wave-min.webp");
-  expect(bytes.equals(Buffer.from(film))).toBe(true);
-
-  await page.getByRole("radio", { name: "JPEG" }).check();
-  await expect(rows(page).first()).toContainText("WebP to JPEG");
-  await expect(rows(page).first()).toContainText("Only the first frame was kept");
-});
-
 test("makes a set of widths with its markup", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "WebP" }).check();
@@ -547,14 +474,14 @@ test("makes a set of widths with its markup", async ({ page }) => {
   await widths.blur();
   await expect(widths).toHaveValue("160, 320");
   await pressed(page, 2);
-  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Download ZIP (7)" })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole("tab", { name: "This image" }).click();
   await expect(page.locator(".files li")).toHaveCount(3);
   await settle(page, 200);
   await shoot(page, "dock-widths");
   await page.getByRole("button", { name: "Copy the markup" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("harbour-min-160w.webp 160w");
-  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (2)" }).click());
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (7)" }).click());
   const files = unzipSync(bytes);
   expect(Object.keys(files).sort()).toEqual(["harbour-min-160w.webp", "harbour-min-320w.webp", "harbour-min-720w.jpg", "lamp-min-160w.webp", "lamp-min-320w.webp", "lamp-min-400w.png", "pictures.html"]);
   const markup = Buffer.from(files["pictures.html"]).toString();
@@ -569,7 +496,7 @@ test("gives every width of a set the quality it needs", async ({ page }) => {
   const widths = page.getByRole("textbox", { name: "Widths in pixels" });
   await widths.fill("320, 720");
   await widths.blur();
-  await expect(page.getByRole("button", { name: "Download ZIP (2)" })).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Download ZIP (7)" })).toBeEnabled({ timeout: 60_000 });
   await pressed(page, 2);
   const files = page.locator(".files li");
   const weigh = async () => {

@@ -5,14 +5,15 @@ import { type How, toast, useDraft, useHistory } from "@/kit";
 import { type Arrival, readArrival, withoutWish } from "@/lib/dock/arrival";
 import { leaveDock, leftDock } from "@/lib/dock/memory";
 import { inOrder, type Order } from "@/lib/dock/order";
+import { loadSettings, saveSettings } from "@/lib/dock/kept-settings";
 import { BATCH, BATCH_VERSION, type KeptBatch, keptIds } from "@/lib/dock/saved";
 import { keepFiles, MOST_KEPT, readFile } from "@/lib/dock/shelf";
 import { sortFiles } from "@/lib/dock/sort-files";
 import { type DockItem, DockStore } from "@/lib/dock/store";
 import { detectSourceFormat } from "@/lib/image/formats";
 import { displayName, loadSample, namePasted, sampleOf, SAMPLES, type SampleImage } from "@/lib/image/samples";
-import { loadSettings, saveSettings } from "@/lib/image/settings";
 import type { OwnSettings, Settings } from "@/lib/image/types";
+import { savedBytes } from "@/lib/image/weight";
 import { takePendingFiles } from "@/lib/pending-files";
 
 /** The part that undo and redo work on. Files and results stay in the store. */
@@ -235,7 +236,8 @@ export function useDock() {
         const next = inOrder(doc.list, order, ({ id }) => {
           const file = store.source(id)?.file;
           const size = file?.size ?? 0;
-          return { name: file ? displayName(file) : "", before: size, after: store.row(id).result?.output.blob.size ?? size };
+          const result = store.row(id).result;
+          return { name: file ? displayName(file) : "", before: size, after: result ? savedBytes(result.output) : size };
         });
         return next === doc.list ? doc : { ...doc, list: next };
       });

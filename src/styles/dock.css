@@ -16,7 +16,8 @@ body:has(.dock) {
   /* The picture takes what is left above three rows of the list. The frame is all that stays on screen around the two. */
   --frame: 340px;
   --list: 284px;
-  --stage: clamp(190px, 100svh - var(--frame) - var(--list), var(--most, 42svh));
+  --least: 190px;
+  --stage: clamp(var(--least), 100svh - var(--frame) - var(--list), var(--most, 42svh));
   --cover: calc(var(--head) + var(--stage) + 58px);
   display: grid;
   grid-template:
@@ -326,6 +327,10 @@ body:has(.dock) {
   text-align: end;
   white-space: nowrap;
 }
+/* Something got heavier: the figure says so as loudly as the words beside it. */
+[data-heavier] {
+  color: var(--red-text);
+}
 .row-actions {
   position: relative;
   z-index: 1;
@@ -393,6 +398,8 @@ body:has(.dock) {
     font-weight: 700;
     font-variation-settings: "wdth" 84;
     font-size: 17px;
+  }
+  .bar-share:not([data-heavier]) {
     color: var(--muted);
   }
 }
@@ -462,25 +469,53 @@ body:has(.dock) {
   padding: 10px var(--side);
   background: var(--steel-deep);
 }
+/* What went wrong, in one line above the button that saves. */
+.bed-troubles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  padding-inline: var(--side);
+  background: var(--steel-deep);
+}
+.bed-troubles .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 16px;
+}
+.bed-troubles svg {
+  flex: none;
+}
 
-/* The settings beside the list. The browser's own popover look is taken back here. */
+/* The ground of the settings, as long as the list beside them. */
+.dock::before {
+  content: "";
+  grid-area: side;
+  border-inline-start: 1px solid var(--line);
+  background: var(--sheet);
+}
+/*
+  The settings beside the list. The browser's own popover look is taken back here. The column itself sticks and not
+  something in it: so it may stand beside the scale at the end of the page, instead of sliding under the plate.
+*/
 .dock-side {
   grid-area: side;
-  position: static;
+  position: sticky;
+  inset: var(--head) auto auto;
+  align-self: start;
   display: block;
   width: auto;
   height: auto;
   margin: 0;
+  margin-inline-start: 1px;
   padding: 0;
   border: 0;
-  border-inline-start: 1px solid var(--line);
   overflow: visible;
   background: var(--sheet);
   color: inherit;
 }
 .side-inner {
-  position: sticky;
-  inset-block-start: var(--head);
   display: flex;
   flex-direction: column;
   max-height: calc(100svh - var(--head) - var(--bed));
@@ -488,9 +523,10 @@ body:has(.dock) {
 .side-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* Until the beam has scrolled away, the scale covers this much of the lower end. */
-  padding-block-end: var(--beam);
-  scroll-padding-block-end: calc(var(--beam) + 16px);
+  /* The scale covers this much of the lower end until the beam has scrolled away, and again where the page ends. */
+  --under: 80px;
+  padding-block-end: var(--under);
+  scroll-padding-block-end: calc(var(--under) + 16px);
 }
 .side-foot,
 .side-close {
@@ -507,7 +543,8 @@ body:has(.dock) {
   .bed-settings {
     display: inline-flex;
   }
-  .bed-send {
+  .bed-send,
+  .dock::before {
     display: none;
   }
   .dock-side {
@@ -516,6 +553,7 @@ body:has(.dock) {
     inset-inline: auto 0;
     width: min(420px, 100vw);
     height: 100dvh;
+    margin: 0;
     border-inline-start: 6px solid var(--steel);
   }
   .dock-side:not(:popover-open) {
@@ -537,7 +575,6 @@ body:has(.dock) {
     }
   }
   .side-inner {
-    position: static;
     height: 100%;
     max-height: none;
   }
@@ -588,7 +625,7 @@ body:has(.dock) {
     --wdth: clamp(64, 104 * 36 / var(--letters, 36), 104);
     font-size: 22px;
   }
-  .dock-bed .bed-doors .btn-red {
+  .dock-bed .bed-save {
     flex: 1;
   }
 }
@@ -677,7 +714,7 @@ body:has(.dock) {
     flex: 1;
   }
   /* Nothing can be saved while the press works, so stopping it takes that place. */
-  .dock-bed[data-working] .btn-red {
+  .dock-bed[data-working] .bed-save {
     display: none;
   }
   .dock-bed .bed-doors .btn {
@@ -686,7 +723,7 @@ body:has(.dock) {
     font-size: 17px;
     overflow-wrap: normal;
   }
-  .dock-bed .bed-doors .btn-red {
+  .dock-bed .bed-doors .bed-save {
     flex: 1 1 auto;
   }
   /*
@@ -722,6 +759,25 @@ body:has(.dock) {
     }
   }
 }
+/* The narrowest phones: the tools stay large enough for a finger, and when the words on the first one need more room, they fall out of sight. */
+@media (max-width: 350px) {
+  .dock-tools .icon-btn {
+    width: 40px;
+  }
+  .dock-tools .btn {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0 8px;
+    height: 44px;
+    min-width: 48px;
+    padding: 0 10px;
+    overflow: hidden;
+  }
+  .dock-tools .btn > svg {
+    height: 42px;
+  }
+}
 @media (max-height: 800px) and (min-width: 1081px) {
   .dock-bed .bed-row {
     grid-template-columns: minmax(min(330px, 27vw), auto) minmax(0, 1fr) auto;
@@ -732,12 +788,17 @@ body:has(.dock) {
     transform: none;
   }
 }
+/* A low window: the picture gives way until two rows of the list are to be seen. */
 @media (max-height: 800px) and (min-width: 641px) {
   body:has(.dock) {
     --bed: 104px;
   }
   .dock {
     --frame: 310px;
+    --least: 156px;
+  }
+  .rows {
+    padding-block-start: 12px;
   }
   .dock-bed .bed-row {
     padding-block: 10px 12px;

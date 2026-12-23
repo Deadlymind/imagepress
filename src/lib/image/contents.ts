@@ -1,5 +1,5 @@
 /** What a picture file says besides the picture: camera, owner, place, date, notes and hidden copies. */
-import { ascii, isHeif, isJpeg, isPng, isWebp, jpegEnd, jpegSegments, join, pngChunks, startsWith, webpChunks } from "./containers";
+import { ascii, gifBlocks, isGif, isHeif, isJpeg, isPng, isWebp, jpegEnd, jpegSegments, join, pngChunks, startsWith, webpChunks } from "./containers";
 import { type ExifFacts, isPlace, type Place, readDate, readExif, tidy } from "./exif";
 import { heifItems } from "./heif";
 
@@ -194,6 +194,17 @@ function fromWebp(bytes: Uint8Array, find: Finder): void {
   }
 }
 
+function fromGif(bytes: Uint8Array, find: Finder): void {
+  for (const { kind, name, start, end } of gifBlocks(bytes).blocks) {
+    // An XMP packet lies there in one piece. Behind it come 258 bytes that lead old programs out of it.
+    if (name === "XMP DataXMP") find.xmp(bytes.subarray(start + 14, Math.max(start + 14, end - 258)));
+    if (kind !== "comment") continue;
+    const parts: Uint8Array[] = [];
+    for (let p = start + 2; bytes[p]; p += bytes[p] + 1) parts.push(bytes.subarray(p + 1, p + 1 + bytes[p]));
+    find.add("comment", { caption: tidy(new TextDecoder().decode(join(parts))) });
+  }
+}
+
 function fromHeif(bytes: Uint8Array, find: Finder): void {
   for (const { kind, ranges } of heifItems(bytes)) {
     const data = join(ranges.map(({ start, end }) => bytes.subarray(start, end)));
@@ -217,6 +228,7 @@ export function readBytes(bytes: Uint8Array): Contents | null {
     if (isJpeg(bytes)) fromJpeg(bytes, find);
     else if (isPng(bytes)) fromPng(bytes, find);
     else if (isWebp(bytes)) fromWebp(bytes, find);
+    else if (isGif(bytes)) fromGif(bytes, find);
     else if (isHeif(bytes)) fromHeif(bytes, find);
     else return null;
   } catch {

@@ -1,8 +1,10 @@
 /** Turns a canvas into a file. */
 import { type AnyCanvas, canvasToBlob, contextOf, createCanvas } from "./canvas";
-import { join, pngChunks } from "./containers";
+import { isWide } from "./colours";
+import { join, pngChunks, webpChunks } from "./containers";
 import { OUTPUT_MIME } from "./formats";
 import { splitStats } from "./quantize-fix";
+import { withoutProfile } from "./strip";
 import type { OutputFormat } from "./types";
 
 /** Palette reduction is done in JavaScript and gets slow and memory hungry beyond this. */
@@ -23,9 +25,13 @@ export function canReduceColours(width: number, height: number): boolean {
   return pixels >= 1024 && pixels <= MAX_PALETTE_PIXELS;
 }
 
-/** Palette PNGs that kept every colour of the picture: nothing was reduced, so no colour count is shown for them. */
-const complete = new WeakSet<Blob>();
-export const keptEveryColour = (blob: Blob) => complete.has(blob);
+/** Files that hold the pixels they were made from without any loss: neither a quality nor a number of colours says anything about them. */
+const flawless = new WeakSet<Blob>();
+export const isLossless = (blob: Blob) => flawless.has(blob);
+export function markLossless(blob: Blob): Blob {
+  flawless.add(blob);
+  return blob;
+}
 
 /** The chunks of a PNG that say which colours its numbers stand for. */
 const COLOUR_CHUNKS = new Set(["cICP", "iCCP", "cHRM", "gAMA", "sRGB"]);
@@ -73,16 +79,28 @@ async function encodePalette(canvas: AnyCanvas, colors: number): Promise<Blob> {
   const exact = seen.size < colors;
   const encoded = new Uint8Array(UPNG.encode([pixels.data.buffer], width, height, exact ? 0 : colors));
   const blob = new Blob(name ? [encoded.subarray(0, PNG_HEADER), name, encoded.subarray(PNG_HEADER)] : [encoded], { type: "image/png" });
-  if (exact) complete.add(blob);
-  return blob;
+  return exact ? markLossless(blob) : blob;
 }
 
-/** `colors` asks for a PNG with a palette of that size; without it a PNG is lossless. */
-export async function encode(canvas: AnyCanvas, format: OutputFormat, quality: number, colors: number | null = null): Promise<Blob> {
-  if (format === "png") return colors ? encodePalette(canvas, colors) : canvasToBlob(canvas, "image/png");
+/** Whether a WebP file holds its pictures in the lossless form. */
+const isWhole = (bytes: Uint8Array) => webpChunks(bytes).some(({ type }) => type === "VP8L");
+
+export interface EncodeWish {
+  /** Asks for a PNG with a palette of that size; without it a PNG is lossless. */
+  colors?: number | null;
+  /** The original names its colours, so the new file does too, even if they are the usual ones. */
+  tagged?: boolean;
+}
+
+/** Chrome writes a WebP of quality 100 without any loss. Other browsers do not, and `isLossless` tells. */
+export async function encode(canvas: AnyCanvas, format: OutputFormat, quality: number, { colors = null, tagged = false }: EncodeWish = {}): Promise<Blob> {
+  if (format === "png") return colors ? encodePalette(canvas, colors) : markLossless(await canvasToBlob(canvas, "image/png"));
   const mime = OUTPUT_MIME[format];
   const blob = await canvasToBlob(canvas, mime, quality / 100);
   // Browsers answer with a PNG when they cannot write a format.
   if (blob.type !== mime) throw new Error("The browser could not encode this image.");
-  return blob;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const short = tagged || isWide(bytes) ? null : withoutProfile(bytes);
+  const file = short ? new Blob([short], { type: mime }) : blob;
+  return format === "webp" && isWhole(bytes) ? markLossless(file) : file;
 }

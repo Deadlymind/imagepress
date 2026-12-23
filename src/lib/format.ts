@@ -16,7 +16,7 @@ export function formatPercent(percent: number, lang = locale()): string {
 }
 
 /** Format an already scaled size without changing the measurement or precision. The number and its unit stay on one line. */
-function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
+export function formatSize(value: number, unit: keyof typeof units, digits = 0, lang = locale()): string {
   if (lang === "en") return `${value.toFixed(digits)}\u00a0${unit}`;
   const key = `${lang}-${unit}-${digits}`;
   let format = sizeFormats.get(key);
@@ -62,25 +62,36 @@ export function formatScore(score: number, lang = locale()): string {
 export function percentSaved(before: number, after: number): number {
   if (before <= 0) return 0;
   const percent = Math.round((1 - after / before) * 100);
-  // Rounding must not claim that a file vanished or stayed identical when it did not.
+  // Rounding must not claim that a file vanished when it did not.
   if (percent >= 100 && after > 0) return 99;
-  return percent;
+  // Never the zero with a minus sign.
+  return percent || 0;
+}
+
+/** "−63%", "+391%", and a plain "0%" only when not one byte was gained or lost. Half a percent either way reads "≈0%". */
+export function formatChange(before: number, after: number, lang = locale()): string {
+  const percent = percentSaved(before, after);
+  const sign = percent > 0 ? "−" : percent < 0 ? "+" : before === after ? "" : "≈";
+  return `${sign}${formatPercent(Math.abs(percent), lang)}`;
 }
 
 export function colourCount(count: number): string {
   return plural(count, "{count} colour", "{count} colours");
 }
 
+const SIZE = /^(\d+) × (\d+) px (.*)$/;
+/** Messages that begin with a size, by what follows it. */
+const ABOUT_SIZE: Record<string, string> = {
+  "is more than this browser can draw. Set a smaller size under “Resize”.": "{width} × {height} px is more than this browser can draw. Set a smaller size under “Resize”.",
+  "is more than this browser can open.": "{width} × {height} px is more than this browser can open.",
+};
+
 /** Worker messages stay in their source language until rendered, even across a language switch. */
 export function imageError(message?: string): string {
   const fallback = "This image could not be processed.";
   if (!message) return t(fallback);
-  const dimensions = /^Output of (\d+) × (\d+) px is larger than the browser can draw\.$/.exec(message);
-  if (dimensions) {
-    return t("Output of {width} × {height} px is larger than the browser can draw.", {
-      width: dimensions[1], height: dimensions[2],
-    });
-  }
+  const [, width, height, rest] = SIZE.exec(message) ?? [];
+  if (rest && ABOUT_SIZE[rest]) return t(ABOUT_SIZE[rest], { width, height });
   const translated = t(message);
   // Browsers may supply implementation-specific DOMException messages.
   return translated !== message || locale() === "en" ? translated : t(fallback);

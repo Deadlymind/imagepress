@@ -58,7 +58,7 @@ export default function PrivacyPage() {
       <header className="page-head">
         <h1 className="pressed">Privacy policy</h1>
         <p className="lead">ImagePress never receives your images and cannot view, store or share them.</p>
-        <p className="quiet small">Last updated on 22 December 2026</p>
+        <p className="quiet small">Last updated on 23 December 2026</p>
       </header>
       <div className="policy">
         {before.map((part) => (

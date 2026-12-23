@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { plural } from "@/i18n";
+import { DesignNote } from "@/design/DesignSwitch";
 import { toast } from "@/kit";
 import { clearChoices, clearWork, keptImages } from "@/lib/dock/saved";
 import { useLocale } from "@/use-locale";
@@ -36,7 +37,9 @@ export function SavedHere() {
   return (
     <section className="saved-here">
       <h2 className="h3">What stays in this browser</h2>
-      <p>So that closing the tab loses nothing, your browser keeps the current batch with its images, your settings and recipes, the counter of weight saved, and your language and theme. All of it stays on this device. There are no cookies.</p>
+      <p>So that closing the tab loses nothing, your browser keeps the current batch with its images, your settings and recipes, the counter of weight saved, and your language and theme. All of it stays on this device.</p>
+      <p>The classic design of ImagePress keeps settings of its own here. “Clear settings and recipes” removes those too.</p>
+      <DesignNote />
       <div className="saved-row">
         <p role="status">{images === null ? "Looking…" : images ? plural(images, "{count} image is saved here now.", "{count} images are saved here now.") : "No images are saved here now."}</p>
         <button type="button" className="btn" disabled={!images} onClick={() => void clear()}>

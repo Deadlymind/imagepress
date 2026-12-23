@@ -1,8 +1,8 @@
 /** What the app keeps on this device, and how to clear it. The privacy page shows and uses this. */
 import { asideOf, readKey, removeKey } from "@/kit";
-import { forgetSettings, loadSettings, saveSettings } from "../image/settings";
 import { joinTallies } from "../image/tally";
 import type { OwnSettings } from "../image/types";
+import { forgetSettings } from "./kept-settings";
 import { leaveDock } from "./memory";
 import { keepFiles } from "./shelf";
 import { recipes, tally } from "./stores";
@@ -47,12 +47,12 @@ export async function clearWork(): Promise<void> {
 
 /** Forgets the settings, the recipes and the counter. What it gives back is the way to undo that. */
 export function clearChoices(): () => void {
-  const before = { settings: loadSettings(), recipes: recipes.get(), tally: tally.get() };
-  forgetSettings();
+  const before = { recipes: recipes.get(), tally: tally.get() };
+  const putBack = forgetSettings();
   recipes.clear();
   tally.clear();
   return () => {
-    saveSettings(before.settings);
+    putBack();
     recipes.set(before.recipes);
     tally.set(joinTallies(before.tally, tally.get()));
   };

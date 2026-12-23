@@ -16,7 +16,7 @@ const waiting = new Map<string, Waiting>();
 
 function hear(event: PoolEvent): void {
   const one = waiting.get(event.id);
-  if (!one || event.type === "start") return;
+  if (!one || event.type === "start" || event.type === "thumb") return;
   if (event.type === "progress") {
     one.progress?.(event.progress);
     return;

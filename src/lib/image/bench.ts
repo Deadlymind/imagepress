@@ -3,6 +3,7 @@
  * and the charts below it work with this. The dock presses whole files instead (see pool.ts).
  */
 import { type AnyCanvas, releaseCanvas, render } from "./canvas";
+import { profileOf } from "./colours";
 import { colorsForQuality, encode } from "./encode";
 import { Judge } from "./judge";
 import { scalePlan } from "./plan";
@@ -51,6 +52,7 @@ const MOST_PLATES = 4;
 
 export async function openLocalBench(file: Blob): Promise<Bench> {
   const source = await createImageBitmap(file);
+  const tagged = profileOf(new Uint8Array(await file.arrayBuffer())) !== null;
   const { width, height } = source;
   const all: RenderPlan = { outWidth: width, outHeight: height, sx: 0, sy: 0, sw: width, sh: height, dx: 0, dy: 0, dw: width, dh: height };
   const plates = new Map<number, Plate>();
@@ -78,13 +80,13 @@ export async function openLocalBench(file: Blob): Promise<Bench> {
     async press({ format, quality, width: wanted = width, score = false, picture = false }) {
       const plate = plateOf(Math.min(width, wanted));
       const start = performance.now();
-      const blob = await encode(plate.canvas, format, quality, format === "png" && quality < 100 ? colorsForQuality(quality) : null);
+      const blob = await encode(plate.canvas, format, quality, { colors: format === "png" && quality < 100 ? colorsForQuality(quality) : null, tagged });
       const time = performance.now() - start;
       const bitmap = score || picture ? await createImageBitmap(blob) : null;
       let similarity: number | null = null;
       if (score && bitmap) {
         plate.judge ??= new Judge(plate.canvas);
-        similarity = format === "png" && quality >= 100 ? 1 : await plate.judge.compare(bitmap);
+        similarity = format === "png" && quality >= 100 ? 1 : await plate.judge.compare(bitmap, format === "png");
       }
       if (!picture) bitmap?.close();
       return { blob, width: plate.canvas.width, height: plate.canvas.height, similarity, score: similarity === null ? null : scoreOf(similarity), picture: picture ? bitmap : null, time };

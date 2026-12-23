@@ -4,7 +4,10 @@ import { DEFAULT_SETTINGS } from "../image/settings";
 import type { ProcessOutput, Settings } from "../image/types";
 import { DockStore } from "./store";
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The first bytes of a file are read before it goes on the press, which takes a few turns. */
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
 const file = (name: string) => ({ file: new File([name], name, { type: "image/jpeg" }), format: "jpeg" as const });
 const at = (quality: number): Settings => ({ ...DEFAULT_SETTINGS, mode: "quality", quality });
 
@@ -45,6 +48,50 @@ describe("the dock", () => {
     expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: false });
     expect(store.row(list[0].id).result?.output).toBe(output);
     expect(store.row(list[1].id).status).toBe("waiting");
+  });
+
+  it("believes the first bytes of a file, not its name", async () => {
+    const { store, jobs } = dock();
+    const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1);
+    const list = [{ id: store.take({ file: new File([png], "really-a-png.jpg", { type: "image/jpeg" }), format: "jpeg" }) }, { id: store.take(file("strange.jpg")) }];
+    const rows = store.rows();
+    store.want(list, at(80));
+    await settle();
+    expect(jobs.map(({ sourceFormat }) => sourceFormat).sort()).toEqual(["jpeg", "png"]);
+    expect(store.source(list[0].id)?.format).toBe("png");
+    // What the bytes do not tell keeps its name.
+    expect(store.source(list[1].id)?.format).toBe("jpeg");
+    expect(store.rows()).not.toBe(rows);
+  });
+
+  it("drops the result of earlier settings when an image fails with the new ones", async () => {
+    const { store, jobs, finish, hear } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    const first = finish(jobs[0]);
+    store.want(list, at(40));
+    await settle();
+    expect(store.row(list[0].id).result?.output).toBe(first);
+    hear({ type: "error", id: list[0].id, message: "No." });
+    expect(store.row(list[0].id)).toMatchObject({ status: "failed", result: null, stale: false });
+    // Back to the settings it was made with, it is there again.
+    store.want(list, at(80));
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: false, result: { output: first } });
+  });
+
+  it("shows a small copy of an image as soon as there is one", async () => {
+    const { store, jobs, hear } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    hear({ type: "start", id: jobs[0].id });
+    const thumb = new Blob(["small"]);
+    hear({ type: "thumb", id: jobs[0].id, thumb });
+    expect(store.row(list[0].id)).toMatchObject({ status: "working", thumb });
+    // Also while it waits for other settings.
+    store.want(list, at(40));
+    expect(store.row(list[0].id)).toMatchObject({ status: "waiting", thumb });
   });
 
   it("shows an earlier result again without pressing", async () => {

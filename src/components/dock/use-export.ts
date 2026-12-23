@@ -4,10 +4,11 @@ import { t } from "@/i18n";
 import { save, toast } from "@/kit";
 import { tally } from "@/lib/dock/stores";
 import { canSave, totalsOf } from "@/lib/dock/totals";
-import { buildZip, filesOf, type Finished, type Parcel, parcelsOf } from "@/lib/image/export";
+import { buildZip, countFiles, filesOf, type Finished, type Parcel, parcelsOf } from "@/lib/image/export";
 import { dayOf, stemOf } from "@/lib/image/naming";
 import { displayName } from "@/lib/image/samples";
 import { addToTally } from "@/lib/image/tally";
+import { savedBytes } from "@/lib/image/weight";
 import type { Dock } from "./use-dock";
 
 /** Images go on well in these apps, in this order. */
@@ -28,7 +29,7 @@ export function useExport({ store, list, settings, counted, count }: Dock) {
   const totals = useMemo(() => totalsOf(list.flatMap(({ id }) => {
     const row = rows.get(id);
     const source = store.source(id);
-    return row && source ? [{ row, size: source.file.size }] : [];
+    return row && source ? [{ id, row, size: source.file.size }] : [];
   })), [list, rows, store]);
 
   // Names depend on the language as well (samples have translated ones), so this is worked out every time.
@@ -43,7 +44,7 @@ export function useExport({ store, list, settings, counted, count }: Dock) {
   const weigh = (saved: readonly Ready[]) => {
     const fresh = saved.filter(({ id }) => !counted.has(id));
     if (!fresh.length) return;
-    tally.set(addToTally(tally.get(), fresh.map(({ size, output }) => ({ before: size, after: output.blob.size })), today));
+    tally.set(addToTally(tally.get(), fresh.map(({ size, output }) => ({ before: size, after: savedBytes(output) })), today));
     count(fresh.map(({ id }) => id));
   };
 
@@ -72,7 +73,8 @@ export function useExport({ store, list, settings, counted, count }: Dock) {
     parcels,
     names: new Map(ready.map(({ id }) => [id, parcels.get(id)?.name ?? ""])),
     ready: ready.length,
-    files: all.reduce((sum, parcel) => sum + parcel.files.length, 0),
+    /** How many files go out. While sets of widths are being made nobody knows. */
+    files: !totals.working ? countFiles(all) : settings.widths.on ? null : list.length,
     saving,
     downloadAll: () => void download(ready),
     downloadOne: (id: string) => void download(ready.filter((one) => one.id === id)),

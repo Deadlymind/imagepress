@@ -3,8 +3,10 @@ import { type Facts, inOrder, type Order } from "./order";
 import { marks } from "./ruler";
 import { MAX_FILE_BYTES, sortFiles } from "./sort-files";
 import { automaticView, cutAt, placeOf, zoomOf } from "./stage";
+import type { ProcessOutput } from "../image/types";
+import { savedBytes, savedFiles } from "../image/weight";
 import type { Row } from "./store";
-import { canSave, totalsOf } from "./totals";
+import { canSave, totalsOf, troublesOf } from "./totals";
 
 const file = (name: string, type = "", size = 10) => {
   const made = new File([new Uint8Array(1)], name, { type, lastModified: 5 });
@@ -93,17 +95,56 @@ describe("the scale", () => {
     }
   });
 
+});
+
+describe("what the scale adds up", () => {
+  const blob = (size: number) => new Blob([new Uint8Array(size)]);
+  const variant = (size: number) => ({ blob: blob(size), width: 1, height: 1, format: "webp" as const });
+  const output = (size: number, change: Partial<ProcessOutput> = {}) => ({ blob: blob(size), widths: [], fallback: null, animation: null, missed: null, ...change }) as unknown as ProcessOutput;
+  const row = (change: Partial<Row>): Row => ({ status: "done", progress: 0, result: null, stale: false, ...change });
+  const pressed = (made: ProcessOutput) => row({ result: { key: "", output: made } });
+  const nothing = { images: 0, done: 0, working: 0, failed: 0, stopped: 0, stale: 0, weighed: 0, before: 0, after: 0, troubles: [] };
+
   it("counts an image with its old weight until it is pressed, and leaves failures out", () => {
-    const result = (size: number) => ({ key: "", output: { blob: new Blob([new Uint8Array(size)]) } }) as unknown as NonNullable<Row["result"]>;
-    const row = (change: Partial<Row>): Row => ({ status: "done", progress: 0, result: null, stale: false, ...change });
     const rows = [
-      { size: 100, row: row({ result: result(30) }) },
-      { size: 200, row: row({ status: "working" }) },
-      { size: 400, row: row({ status: "failed" }) },
-      { size: 800, row: row({ status: "stopped", result: result(50), stale: true }) },
-      { size: 1600, row: row({ status: "failed", result: result(60), stale: true }) },
+      { id: "a", size: 100, row: pressed(output(30)) },
+      { id: "b", size: 200, row: row({ status: "working" }) },
+      { id: "c", size: 400, row: row({ status: "failed" }) },
+      { id: "d", size: 800, row: row({ status: "stopped", result: { key: "", output: output(50) }, stale: true }) },
     ];
-    expect(totalsOf(rows)).toEqual({ images: 5, done: 1, working: 1, failed: 2, stopped: 1, stale: 1, weighed: 4, before: 2700, after: 340 });
-    expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true, true]);
+    expect(totalsOf(rows)).toEqual({ ...nothing, images: 4, done: 1, working: 1, failed: 1, stopped: 1, stale: 1, weighed: 3, before: 1100, after: 280, troubles: [{ kind: "failed", ids: ["c"] }] });
+    expect(rows.map((one) => canSave(one.row))).toEqual([true, false, false, true]);
+    expect(totalsOf([])).toEqual(nothing);
+  });
+
+  it("weighs every file of a set of widths, and not the single picture that is not saved", () => {
+    const set = output(500, { widths: [variant(100), variant(250)], fallback: variant(70) });
+    expect(savedFiles(set).map(({ size }) => size)).toEqual([100, 250, 70]);
+    expect(savedBytes(set)).toBe(420);
+    expect(savedBytes(output(500))).toBe(500);
+    expect(totalsOf([{ id: "a", size: 400, row: pressed(set) }])).toMatchObject({ before: 400, after: 420, troubles: [{ kind: "heavier", ids: ["a"] }] });
+  });
+
+  it("names what went wrong, the worst first, and who is concerned", () => {
+    const rows = [
+      { id: "plain", size: 100, row: pressed(output(99)) },
+      { id: "equal", size: 100, row: pressed(output(100)) },
+      { id: "heavier", size: 100, row: pressed(output(101)) },
+      { id: "over", size: 100, row: pressed(output(90, { missed: "size" })) },
+      { id: "below", size: 100, row: pressed(output(90, { missed: "look" })) },
+      { id: "still", size: 100, row: pressed(output(130, { animation: "lost" })) },
+      { id: "moves", size: 100, row: pressed(output(100, { animation: "moves" })) },
+      { id: "failed", size: 100, row: row({ status: "failed" }) },
+      // While it is on the press again, nobody knows.
+      { id: "again", size: 100, row: { ...pressed(output(300)), status: "working" as const } },
+    ];
+    expect(totalsOf(rows).troubles).toEqual([
+      { kind: "failed", ids: ["failed"] },
+      { kind: "still", ids: ["still"] },
+      { kind: "over", ids: ["over"] },
+      { kind: "below", ids: ["below"] },
+      { kind: "heavier", ids: ["heavier", "still"] },
+    ]);
+    expect(troublesOf(output(10), 10)).toEqual([]);
   });
 });

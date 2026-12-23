@@ -36,13 +36,25 @@ function boxes(bytes: Uint8Array, from: number, to: number): Box[] {
   return found;
 }
 
-/** What an AVIF says about its colours: the content of its colour boxes, four letters in front. */
-export function heifColours(bytes: Uint8Array): Uint8Array[] {
-  const inside = (outer: Box | undefined, type: string, skip = 0) => (outer ? boxes(bytes, outer.start + skip, outer.end).filter((box) => box.type === type) : []);
+/** The boxes of one kind that say something about the pictures in the file. */
+function properties(bytes: Uint8Array, type: string): Uint8Array[] {
+  const inside = (outer: Box | undefined, kind: string, skip = 0) => (outer ? boxes(bytes, outer.start + skip, outer.end).filter((box) => box.type === kind) : []);
   const [meta] = boxes(bytes, 0, bytes.length).filter((box) => box.type === "meta");
-  const [properties] = inside(meta, "iprp", 4);
-  const [container] = inside(properties, "ipco");
-  return inside(container, "colr").map(({ start, end }) => bytes.subarray(start, end));
+  const [all] = inside(meta, "iprp", 4);
+  const [container] = inside(all, "ipco");
+  return inside(container, type).map(({ start, end }) => bytes.subarray(start, end));
+}
+
+/** What an AVIF says about its colours: the content of its colour boxes, four letters in front. */
+export const heifColours = (bytes: Uint8Array): Uint8Array[] => properties(bytes, "colr");
+
+/** The size of the largest picture in the file. The others are small copies, tiles, or its transparency. */
+export function heifSize(bytes: Uint8Array): { width: number; height: number } | null {
+  const sizes = properties(bytes, "ispe").map((box) => {
+    const view = new DataView(box.buffer, box.byteOffset, box.byteLength);
+    return { width: view.getUint32(4), height: view.getUint32(8) };
+  });
+  return sizes.sort((a, b) => b.width * b.height - a.width * a.height)[0] ?? null;
 }
 
 export function heifItems(bytes: Uint8Array): HeifItem[] {

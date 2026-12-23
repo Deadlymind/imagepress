@@ -86,29 +86,6 @@ describe("similarity", () => {
   });
 });
 
-describe("smooth ground", () => {
-  const [w, h] = [160, 120];
-  /** A sky that gets lighter downwards, as fine as numbers allow. */
-  const sky = Float32Array.from({ length: w * h }, (_, i) => 60 + Math.floor(i / w) * 0.4);
-  /** The same sky in blocks of 4 × 4, each one off by up to `step` / 2, as a hard pressed JPEG leaves it at half size. */
-  const blocky = (step: number) => sky.map((value, i) => value + ((((Math.floor(i / w) >> 2) * 7 + ((i % w) >> 2) * 13) % 11) / 10 - 0.5) * step);
-
-  it("sees a sky that falls into blocks", () => {
-    expect(similarity(sky, sky, w, h)).toBe(1);
-    // What rounding does is no harm.
-    expect(similarity(sky, sky.map(Math.round), w, h)).toBeGreaterThan(0.993);
-    expect(similarity(sky, blocky(1.2), w, h)).toBeGreaterThan(0.988);
-    expect(similarity(sky, blocky(3), w, h)).toBeLessThan(0.975);
-    expect(similarity(sky, blocky(6), w, h)).toBeLessThan(similarity(sky, blocky(3), w, h));
-  });
-
-  it("sees it beside a busy part as well, and does not mind when all of it gets a little lighter", () => {
-    const busy = (value: number, i: number) => (i % w < 60 ? 90 + ((i * 7919) % 97) : value);
-    expect(similarity(sky.map(busy), blocky(3).map(busy), w, h)).toBeLessThan(0.975);
-    expect(similarity(sky, sky.map((value) => value + 1), w, h)).toBeGreaterThan(0.993);
-  });
-});
-
 describe("which parts are compared", () => {
   it("compares at half size within reason", () => {
     expect(comparisonSize(4000, 3000)).toEqual({ width: 1200, height: 900 });

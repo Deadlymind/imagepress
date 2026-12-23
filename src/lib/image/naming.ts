@@ -1,6 +1,6 @@
 /** File names made from a pattern such as "{name}-{width}". */
 import { OUTPUT_EXT } from "./formats";
-import type { OutputFormat } from "./types";
+import type { FileFormat } from "./types";
 
 export const TOKENS = ["name", "number", "width", "height", "quality", "format", "date", "taken"] as const;
 export type Token = (typeof TOKENS)[number];
@@ -15,7 +15,7 @@ export interface NameFacts {
   height: number;
   /** `null` for lossless files. */
   quality: number | null;
-  format: OutputFormat;
+  format: FileFormat;
   /** Today, and the day the picture was taken, as "2026-03-07". */
   date: string;
   taken: string | null;

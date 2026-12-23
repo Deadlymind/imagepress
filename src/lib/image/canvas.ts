@@ -10,6 +10,21 @@ type Context = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 /** Largest side most browsers accept for a canvas. */
 const MAX_SIDE = 16384;
 const MAX_AREA = 16384 * 16384;
+/** Every browser can draw this much. */
+const SURE = 16_000_000;
+
+/** A canvas that is too large for a browser takes everything and shows nothing. On older iPhones that begins at 17 megapixels. */
+function holds(context: Context, width: number, height: number): boolean {
+  if (width * height <= SURE) return true;
+  try {
+    context.fillRect(width - 1, height - 1, 1, 1);
+    const { data } = context.getImageData(width - 1, height - 1, 1, 1);
+    context.clearRect(width - 1, height - 1, 1, 1);
+    return data[3] === 255;
+  } catch {
+    return false;
+  }
+}
 
 export function createCanvas(width: number, height: number): AnyCanvas {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height);
@@ -59,11 +74,15 @@ const smooth = (context: Context) => {
  * `rx` and `ry` say how many pixels of the source stand for one pixel of the plan.
  */
 export function render(source: CanvasImageSource, plan: RenderPlan, rx: number, ry: number, background: string | null, wide = false): AnyCanvas {
-  if (plan.outWidth > MAX_SIDE || plan.outHeight > MAX_SIDE || plan.outWidth * plan.outHeight > MAX_AREA) {
-    throw new Error(`Output of ${plan.outWidth} × ${plan.outHeight} px is larger than the browser can draw.`);
-  }
+  const tooLarge = () => new Error(`${plan.outWidth} × ${plan.outHeight} px is more than this browser can draw. Set a smaller size under “Resize”.`);
+  if (plan.outWidth > MAX_SIDE || plan.outHeight > MAX_SIDE || plan.outWidth * plan.outHeight > MAX_AREA) throw tooLarge();
   const canvas = createCanvas(plan.outWidth, plan.outHeight);
-  const context = contextOf(canvas, { wide });
+  // Everything drawn here is read again: measured and encoded, several times. From the memory of a graphics card that takes far longer.
+  const context = contextOf(canvas, { wide, reading: true });
+  if (!holds(context, plan.outWidth, plan.outHeight)) {
+    releaseCanvas(canvas);
+    throw tooLarge();
+  }
   if (background) {
     context.fillStyle = background;
     context.fillRect(0, 0, plan.outWidth, plan.outHeight);
@@ -80,7 +99,7 @@ export function render(source: CanvasImageSource, plan: RenderPlan, rx: number, 
     const w = Math.max(1, Math.round(width / 2));
     const h = Math.max(1, Math.round(height / 2));
     const next = createCanvas(w, h);
-    const half = contextOf(next, { wide });
+    const half = contextOf(next, { wide, reading: true });
     smooth(half);
     half.drawImage(current, x, y, width, height, 0, 0, w, h);
     if (step) releaseCanvas(step);

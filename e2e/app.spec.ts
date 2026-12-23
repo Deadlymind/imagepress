@@ -24,7 +24,11 @@ test.describe("the press on the home page", () => {
     const found = await quality(page);
     expect(found).toBeGreaterThan(40);
     expect(found).toBeLessThan(92);
-    await expect(page.locator(".bed-facts")).toContainText(/similarity 9[89]\.\d of 100/);
+    // The figures belong to the place where the plate stands, and they stay.
+    await expect(page.locator(".bed-facts")).toContainText(new RegExp(`quality ${found}, similarity 9[89]\\.\\d`));
+    const weight = await weightOf(page);
+    await page.waitForTimeout(1500);
+    expect([await quality(page), await weightOf(page)]).toEqual([found, weight]);
     await settle(page, 500);
     await shoot(page, "press-found");
     // The picture for the README.
@@ -32,6 +36,41 @@ test.describe("the press on the home page", () => {
     await settle(page, 500);
     await shoot(page, "press-rest");
     expect(problems).toEqual([]);
+  });
+
+  test("never shows the figures of one quality beside another", async ({ page }) => {
+    // Written down at every change: the quality on the handle, the one the figures speak of, and the weight.
+    await page.addInitScript(() => {
+      const seen: { handle: number; told: number | null; weight: number; text: string }[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        const [handle, figure, facts] = [".grip", ".bed-weight", ".bed-facts"].map((place) => document.querySelector<HTMLElement>(place));
+        if (!handle || !figure || !facts) return;
+        const text = facts.textContent ?? "";
+        const told = /quality (\d+)/.exec(text);
+        const next = { handle: Number(handle.getAttribute("aria-valuenow")), told: told && Number(told[1]), weight: Number(figure.dataset.weight), text };
+        if (JSON.stringify(next) !== JSON.stringify(seen.at(-1))) seen.push(next);
+      };
+      new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    await page.goto("/");
+    await atRest(page);
+    const seen = await page.evaluate(() => (window as unknown as { seen: { handle: number; told: number | null; weight: number; text: string }[] }).seen);
+    const [untouched] = seen;
+    // One weight for each quality, and none before the first is known.
+    const weights = new Map<number, number>();
+    for (const { handle, told, weight, text } of seen) {
+      if (told === null) {
+        expect(weight).toBe(untouched.weight);
+        // The plate is on its way down already.
+        if (handle < 95) expect(text).toContain("Working it out");
+      } else {
+        expect(weights.get(told) ?? weight, `quality ${told}`).toBe(weight);
+        weights.set(told, weight);
+      }
+    }
+    expect(weights.size).toBeGreaterThan(1);
+    expect(seen.at(-1)?.told).toBe(seen.at(-1)?.handle);
   });
 
   test("follows the keyboard, and the weight follows the plate", async ({ page }) => {

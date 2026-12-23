@@ -6,6 +6,9 @@ export type SourceFormat = "jpeg" | "png" | "webp" | "avif" | "gif" | "bmp" | "s
 /** Formats ImagePress can write (AVIF and WebP only where the browser can encode them). */
 export type OutputFormat = "jpeg" | "png" | "webp" | "avif";
 
+/** What a finished file can be. No browser writes a GIF, but one that moves may stay as it is. */
+export type FileFormat = OutputFormat | "gif";
+
 /** A format for all, the one each image came in, or the one that turns out best for each image. */
 export type FormatChoice = OutputFormat | "original" | "best";
 /**
@@ -123,7 +126,7 @@ export interface ProcessOutput {
   blob: Blob;
   width: number;
   height: number;
-  format: OutputFormat;
+  format: FileFormat;
   /** Encoder quality 1–100 that was used, or `null` for lossless output. */
   quality: number | null;
   /** Palette size for reduced-colour PNG, otherwise `null`. */
@@ -132,10 +135,17 @@ export interface ProcessOutput {
   missed: "size" | "look" | null;
   /** How alike the result looks, 0 to 100. `null` when this browser could not measure it. */
   score: number | null;
-  /** The picture was returned untouched, because pressing would not have made it lighter. */
-  keptOriginal: boolean;
-  /** The file was an animation: left as it was, or down to its first frame, which is all a browser can write. */
-  animation: "kept" | "lost" | null;
+  /**
+   * Why the picture was handed back untouched, if it was: it is small enough as it is, pressing did not make it
+   * lighter, or it moves and has to stay whole.
+   */
+  kept: "fits" | "lightest" | "moves" | null;
+  /** Every pixel has the very colour it had in the original. */
+  exact: boolean;
+  /** Whether a moving picture still moves, or is down to its first frame. */
+  animation: "moves" | "lost" | null;
+  /** The exact size that was asked for, when the picture has too few pixels for it and must not be enlarged. */
+  wanted: { width: number; height: number } | null;
   /** Every format that was tried, when the best one was looked for. */
   tried: Trial[];
   /** The responsive set, narrowest first. Empty unless it was asked for. */
@@ -166,6 +176,7 @@ export interface JobRequest {
 
 export type WorkerResponse =
   | { type: "progress"; id: string; progress: number }
+  | { type: "thumb"; id: string; thumb: Blob }
   | { type: "need-decode"; id: string }
   | { type: "done"; id: string; output: ProcessOutput }
   | { type: "error"; id: string; message: string };

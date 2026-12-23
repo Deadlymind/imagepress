@@ -73,6 +73,10 @@
 .beam-links a:hover {
   background: color-mix(in srgb, var(--on-steel) 12%, transparent);
 }
+/* On phones the design is changed from the menu, everywhere else from the bar. */
+.beam-links .ld-design-row {
+  display: none;
+}
 .beam-links a[aria-current="page"] {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -131,6 +135,15 @@
   .beam-links a {
     min-height: 46px;
   }
+  .beam-links .ld-design-row {
+    display: flex;
+    margin-block-start: 8px;
+    border-block-start: 1px solid var(--steel-line);
+    border-radius: 0 0 3px 3px;
+  }
+  .beam .ld-design {
+    display: none;
+  }
   .beam :is(.k-loadout, .icon-btn) {
     width: 42px;
     height: 44px;
@@ -142,17 +155,41 @@
     font-size: 18px;
   }
 }
+/* The narrowest phones: five buttons and the whole name in one row. */
+@media (max-width: 350px) {
+  .beam-name {
+    gap: 7px;
+    font-variation-settings: "wdth" 80;
+    font-size: 17px;
+  }
+  .beam-name img {
+    width: 30px;
+    height: 30px;
+  }
+  .beam :is(.k-loadout, .icon-btn, .ld-lang) {
+    width: 37px;
+    min-width: 0;
+    padding-inline: 0;
+  }
+}
 
 /* While a sheet is open, the place of the scroll bar is as dark as the page behind the sheet. */
 html:has(.k-sheet[open]) {
   background: color-mix(in srgb, rgb(8 10 16) 52%, var(--ground));
 }
 
-/* The foot: the lower frame. */
+/* The foot: the lower frame. Below the dock it is a thin one, so that the settings can keep their place until the page ends. */
 .foot {
   flex: none;
   border-block-start: 6px solid var(--steel-deep);
   padding-block: 40px 44px;
+}
+body:has(.dock) .foot {
+  padding-block: 14px;
+}
+body:has(.dock) .foot-promise {
+  max-width: none;
+  font-size: 18px;
 }
 .foot-row {
   display: flex;

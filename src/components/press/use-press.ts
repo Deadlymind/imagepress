@@ -1,6 +1,6 @@
 "use client";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import type { Bench } from "@/lib/image/bench";
+import type { Bench, PressResult } from "@/lib/image/bench";
 import { openBench } from "@/lib/image/bench-client";
 import { clampQuality, depthOf } from "@/lib/image/press-scale";
 import { loadSample, SAMPLES } from "@/lib/image/samples";
@@ -63,13 +63,20 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
     return bench.current;
   }, []);
 
+  const show = useCallback(
+    (quality: number, { blob, score }: PressResult, picture: ImageBitmap | null) => {
+      if (picture) canvas.current?.getContext("bitmaprenderer")?.transferFromImageBitmap(picture);
+      setWeighed({ quality, bytes: blob.size, score });
+    },
+    [canvas],
+  );
+
   const encode = useCallback(
     async (quality: number) => {
       const opened = open();
       try {
         const result = await (await opened).press({ format: "jpeg", quality, score: true, picture: true });
-        if (result.picture) canvas.current?.getContext("bitmaprenderer")?.transferFromImageBitmap(result.picture);
-        setWeighed({ quality, bytes: result.blob.size, score: result.score });
+        show(quality, result, result.picture);
         return result;
       } catch (error) {
         // After a crash the photo needs a new bench. The next touch opens one.
@@ -81,7 +88,7 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
         throw error;
       }
     },
-    [open, canvas],
+    [open, show],
   );
 
   const press = useCallback(
@@ -125,18 +132,20 @@ export function usePress(canvas: RefObject<HTMLCanvasElement | null>): Press {
           last = quality;
           // Each stop stays long enough to be seen.
           const [result] = await Promise.all([encode(quality), pause(calm() ? 0 : 260)]);
-          return { quality, similarity: result.similarity ?? 1 };
+          return { quality, similarity: result.similarity ?? 1, result };
         });
+        // The best one was pressed on the way, so it only has to be opened once more. Plate, picture and figures move together.
+        const picture = best.quality === last ? null : await createImageBitmap(best.result.blob);
         if (gone()) return;
+        if (picture) show(best.quality, best.result, picture);
         setDepth(depthOf(best.quality));
-        if (best.quality !== last) await encode(best.quality);
       } catch {
         // Interrupted by the visitor, or the photo could not be loaded, which `open` has noted.
       } finally {
         if (!gone()) setSeeking(false);
       }
     },
-    [encode, open],
+    [encode, open, show],
   );
 
   useEffect(() => {

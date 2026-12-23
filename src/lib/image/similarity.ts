@@ -8,8 +8,7 @@
  *   otherwise vanish in the average.
  * - The worst tenth of the windows counts as much as all windows together, because the eye goes to
  *   the spot that is wrong.
- * One thing can still go wrong where nothing happens: a smooth sky falls into blocks or bands. So the
- * steps between neighbours are measured there: see `groundKept`.
+ * One thing can still go wrong where nothing happens: a smooth sky falls into blocks or bands. See ground.ts.
  *
  * Brightness alone does not notice when a red turns brown at the same brightness, which is what happens
  * to a colourful picture with too few colours in its palette. So colours are watched as well: see
@@ -124,30 +123,6 @@ const varianceIn = (sums: Float64Array, at: number) => sums[at * SUMS + 2] / 16 
 
 /** Variance below which a block of 4 × 4 pixels counts as calm. Grain is above it. */
 const CALM = 4;
-/** With a smaller share of calm neighbours than this there is no ground to speak of. */
-const LITTLE_GROUND = 0.02;
-/** The largest step that is told apart, in levels of 255. */
-const FAR_APART = 16;
-/** Rounding alone moves neighbours apart by up to this much. */
-const STEP_SLACK = 1;
-/** What each level beyond that costs. The normal look then allows steps of 1.3 levels. */
-const STEP_WEIGHT = 0.04;
-
-/** How smooth calm ground stayed: by how much blocks that lay side by side there were moved apart. The worst tenth decides. */
-function groundKept({ sums, cols, rows }: Blocks): number {
-  const moved = (at: number) => (sums[at * SUMS + 1] - sums[at * SUMS]) / 16;
-  const pool = new Pool();
-  for (let row = 0, at = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1, at += 1) {
-      if (varianceIn(sums, at) >= CALM) continue;
-      if (col + 1 < cols && varianceIn(sums, at + 1) < CALM) pool.add(1 - Math.abs(moved(at + 1) - moved(at)) / FAR_APART);
-      if (row + 1 < rows && varianceIn(sums, at + cols) < CALM) pool.add(1 - Math.abs(moved(at + cols) - moved(at)) / FAR_APART);
-    }
-  }
-  if (pool.count <= cols * rows * 2 * LITTLE_GROUND) return 1;
-  return 1 - Math.min(1, Math.max(0, (1 - pool.worst) * FAR_APART - STEP_SLACK) * STEP_WEIGHT);
-}
-
 function meanDifference(a: Float32Array, b: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < a.length; i += 1) sum += Math.abs(a[i] - b[i]);
@@ -166,8 +141,7 @@ export function similarity(a: Float32Array, b: Float32Array, width: number, heig
     }
   }
   // A picture without any structure, or a tiny one: judge the brightness alone. Nobody sees a shift by one level.
-  const structure = pool.count ? pool.value : 1 - Math.min(1, Math.max(0, meanDifference(a, b) - 1) / 32);
-  return Math.min(structure, groundKept(blocks));
+  return pool.count ? pool.value : 1 - Math.min(1, Math.max(0, meanDifference(a, b) - 1) / 32);
 }
 
 /** The side of the squares in which colours are averaged. */

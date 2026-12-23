@@ -3,6 +3,7 @@ import { Anybody, Hanken_Grotesk } from "next/font/google";
 import { Beam } from "@/components/shell/beam";
 import { Foot } from "@/components/shell/foot";
 import { Shell } from "@/components/shell/shell";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
@@ -37,6 +38,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={`${display.variable} ${text.variable}`}>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <Shell>

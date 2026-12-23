@@ -77,9 +77,10 @@ export function usePicker(onFiles: (files: File[]) => void): Picker {
 }
 
 /**
- * Every way an image can come in. The shared intake would drop files it does not know without a word
- * when at least one is good, so it takes everything here and the dock says what it skipped. Choosing
- * goes through fields of its own, which only offer images, and folders are opened before it sees them.
+ * Every way an image can come in. The shared intake can name what it leaves out, but the dock knows more about
+ * images: what to do with an iPhone photo, for one. So the intake takes everything here, and the dock says what it
+ * skipped. Choosing goes through fields of its own, which only offer images. Folders are opened before the intake
+ * sees them, because what lies in one beside the images is no mistake and needs no word.
  */
 export function useImages(onFiles: (files: File[], how: How, from?: App) => void, dropText: string): Picker {
   const { field } = useIntake({ accept: "", multiple: true, onFiles, dropText });

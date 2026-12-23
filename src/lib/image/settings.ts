@@ -1,7 +1,5 @@
 import type { EncodeSettings, FitMode, FormatChoice, LookLevel, OwnSettings, ResizeMode, Settings, WidthSettings } from "./types";
 
-const STORAGE_KEY = "imagepress:settings:v1";
-
 /** The similarity an image has to reach at each level. Chosen by comparing real encodes: see similarity.ts. */
 export const LOOKS: Record<LookLevel, number> = { strict: 0.993, normal: 0.988, loose: 0.975 };
 
@@ -144,29 +142,4 @@ export function sanitizeSettings(raw: unknown): Settings {
     live: bool(s.live, d.live),
     keep: bool(s.keep, d.keep),
   };
-}
-
-export function loadSettings(): Settings {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? sanitizeSettings(JSON.parse(raw)) : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-export function forgetSettings(): void {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // A blocked storage holds nothing.
-  }
-}
-
-export function saveSettings(settings: Settings): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // Storage can be full or blocked (private mode); settings then last for this visit only.
-  }
 }

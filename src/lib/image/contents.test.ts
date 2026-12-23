@@ -5,7 +5,7 @@ import { readBytes } from "./contents";
 import { ascii, crc32 } from "./containers";
 import { readExif } from "./exif";
 import * as make from "./fixtures";
-import { withoutContents } from "./strip";
+import { withoutContents, withoutProfile } from "./strip";
 
 const FACTS = {
   camera: "Pinhole & Sons Model Nine",
@@ -150,6 +150,38 @@ describe("taking it out", () => {
     expect(result.length).toBe(file.length);
     expect(readBytes(result)?.blocks).toEqual([]);
     expect(contains(result, "Olive")).toBe(false);
+  });
+
+  it("empties a GIF of its notes, and lets it run as before", () => {
+    const film = make.gif(3);
+    expect(readBytes(film)).toMatchObject({ caption: "hello", blocks: ["comment"] });
+    const result = clean(film);
+    expect(contains(result, "hello")).toBe(false);
+    expect(contains(result, "NETSCAPE2.0")).toBe(true);
+    // The note takes two bytes of mark, one of length, five letters and an end.
+    expect(result.length).toBe(film.length - 9);
+    expect(isAnimated(result)).toBe(true);
+    expect(withoutContents(result)).toBeNull();
+  });
+
+  it("keeps the frames that are there in a GIF that was cut off", () => {
+    const film = make.gif(4);
+    const result = clean(film.subarray(0, film.length - 8));
+    expect(contains(result, "hello")).toBe(false);
+    expect(isAnimated(result)).toBe(true);
+    expect(result.length).toBe(film.length - 8 - 9);
+  });
+
+  it("takes the usual colour profile out of what a browser wrote, and nothing else", () => {
+    expect(withoutProfile(make.jpeg(make.icc, make.adobe))).toEqual(make.jpeg(make.adobe));
+    expect(withoutProfile(make.jpeg())).toBeNull();
+    const picture: [string, Uint8Array] = ["VP8 ", Uint8Array.of(1, 2, 3)];
+    const flags = (first: number) => Uint8Array.from({ length: 10 }, (_, at) => (at ? at : first));
+    // With only the picture left, the long header has nothing to say any more.
+    expect(withoutProfile(make.webp(["VP8X", flags(0x20)], ["ICCP", Uint8Array.of(9, 9)], picture))).toEqual(make.webp(picture));
+    expect(withoutProfile(make.webp(["VP8X", flags(0x30)], ["ICCP", Uint8Array.of(9, 9)], ["ALPH", Uint8Array.of(5)], picture))).toEqual(make.webp(["VP8X", flags(0x10)], ["ALPH", Uint8Array.of(5)], picture));
+    expect(withoutProfile(make.webp(picture))).toBeNull();
+    expect(withoutProfile(make.png())).toBeNull();
   });
 
   it("writes PNG checksums that are right", () => {

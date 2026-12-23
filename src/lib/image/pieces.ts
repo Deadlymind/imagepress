@@ -21,7 +21,7 @@ export interface Pieces {
 }
 
 /** Pieces with this side or, in a narrow picture, less. They are spread evenly, and none lies on another one. */
-function spread(width: number, height: number, side: number, most: number): Pieces | null {
+export function spread(width: number, height: number, side: number, most: number): Pieces | null {
   const piece = { width: Math.min(side, width) & ~7, height: Math.min(side, height) & ~7 };
   if (Math.min(piece.width, piece.height) < 16) return null;
   const cols = Math.min(Math.floor(width / piece.width), Math.max(1, Math.round(Math.sqrt((most * width) / height))));

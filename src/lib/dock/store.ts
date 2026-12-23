@@ -5,7 +5,9 @@
  * Results are kept per image and per setting, so undoing a change shows the earlier result at once.
  */
 import { EncoderPool, type PoolEvent, type PoolJob } from "../image/pool";
+import { FORMAT_LABEL } from "../image/formats";
 import { encodeKey, encodeSettingsOf } from "../image/settings";
+import { formatInside } from "../image/sniff";
 import { detectEncoderSupport } from "../image/support";
 import type { EncodeSettings, EncoderSupport, OwnSettings, ProcessOutput, SourceFormat } from "../image/types";
 
@@ -17,6 +19,7 @@ export interface DockItem {
 
 export interface Source {
   file: File;
+  /** What the file is called, until its first bytes have said what it really is. */
   format: SourceFormat;
 }
 
@@ -31,10 +34,12 @@ export interface Row {
   status: RowStatus;
   /** 0 to 1 while working. */
   progress: number;
-  /** The newest result, also while a newer one is being made. */
+  /** The newest result, also while a newer one is being made. A failure takes it away: it belongs to settings that no longer hold. */
   result: Result | null;
   /** The result was made with other settings than the current ones. */
   stale: boolean;
+  /** A small copy of the original, for as long as there is no result. */
+  thumb?: Blob;
   /** In English, because it can come from the worker. */
   error?: string;
 }
@@ -55,6 +60,8 @@ const openPool: OpenEncoder = async (hear) => {
 
 interface Entry {
   source: Source;
+  /** Settles once the first bytes of the file are read and `source` says what it is. */
+  looked?: Promise<void>;
   own?: OwnSettings;
   row: Row;
   /** What the image should become. */
@@ -159,7 +166,8 @@ export class DockStore {
     if (!entry) return;
     if (event.type === "start") this.set(event.id, { status: "working", progress: 0.05 });
     else if (event.type === "progress") this.set(event.id, { progress: event.progress });
-    else if (event.type === "error") this.set(event.id, { status: "failed", progress: 0, error: event.message });
+    else if (event.type === "thumb") this.set(event.id, { thumb: event.thumb });
+    else if (event.type === "error") this.set(event.id, { status: "failed", progress: 0, result: null, stale: false, error: event.message });
     else if (event.type === "cancelled") this.set(event.id, { status: "stopped", progress: 0 });
     else {
       if (event.key !== entry.key) return;
@@ -218,6 +226,21 @@ export class DockStore {
     for (const { id } of list) if (this.row(id).stale) this.retry(id);
   }
 
+  /** A name can be wrong, the first bytes cannot. What browsers do not know keeps its name, and the press says what it is. */
+  private look(entry: Entry): Promise<void> {
+    entry.looked ??= formatInside(entry.source.file).then(
+      (inside) => {
+        if (!inside || !(inside in FORMAT_LABEL) || inside === entry.source.format) return;
+        entry.source = { ...entry.source, format: inside as SourceFormat };
+        entry.row = { ...entry.row };
+        this.tell();
+      },
+      // A file that cannot be read fails on the press, with words of its own.
+      () => undefined,
+    );
+    return entry.looked;
+  }
+
   private start(id: string, entry: Entry, settings: EncodeSettings, key: string): void {
     entry.key = key;
     const known = entry.results.find((result) => result.key === key);
@@ -227,8 +250,9 @@ export class DockStore {
       void this.pool?.then((pool) => pool.cancel(id, true));
       return;
     }
-    entry.row = { status: "waiting", progress: 0, result: entry.row.result, stale: entry.row.result !== null };
-    void this.encoder().then((pool) => {
+    const { result, thumb } = entry.row;
+    entry.row = { status: "waiting", progress: 0, result, stale: result !== null, thumb };
+    void Promise.all([this.encoder(), this.look(entry)]).then(([pool]) => {
       // Meanwhile the image may be gone, or its settings changed once more.
       if (!this.onDock.has(id) || entry.key !== key || entry.row.status !== "waiting") return;
       pool.enqueue({ id, key, file: entry.source.file, sourceFormat: entry.source.format, settings });
@@ -293,11 +317,11 @@ export class DockStore {
     this.pool = null;
     for (const entry of this.entries.values()) {
       this.forget(entry, [...entry.urls.keys()]);
-      const { status, result } = entry.row;
+      const { status, result, thumb } = entry.row;
       if (status !== "waiting" && status !== "working") continue;
       // What was cut short starts again. The rest stays as it is, also what was stopped or waits for a word.
       entry.key = "";
-      entry.row = { ...FRESH, result, stale: result !== null };
+      entry.row = { ...FRESH, result, stale: result !== null, thumb };
     }
     this.onDock = new Set();
   }

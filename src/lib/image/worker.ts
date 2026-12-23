@@ -39,7 +39,7 @@ scope.onmessage = async (event) => {
         settings: job.settings,
         support: job.support,
       },
-      { onProgress: (progress) => scope.postMessage({ type: "progress", id, progress }) },
+      { onProgress: (progress) => scope.postMessage({ type: "progress", id, progress }), onThumb: (thumb) => scope.postMessage({ type: "thumb", id, thumb }) },
     );
     scope.postMessage({ type: "done", id, output });
   } catch (error) {

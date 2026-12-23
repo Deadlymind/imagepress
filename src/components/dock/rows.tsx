@@ -1,10 +1,11 @@
 "use client";
 import { ArrowDownToLine, Ban, MapPin, MapPinOff, RotateCw, X } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, memo, useCallback, useSyncExternalStore } from "react";
-import { rtl, t } from "@/i18n";
-import { formatBytes, formatMark, formatPercent, imageError, percentSaved } from "@/lib/format";
+import { plural, rtl, t } from "@/i18n";
+import { formatBytes, formatChange, formatMark, imageError, percentSaved } from "@/lib/format";
 import { FORMAT_LABEL } from "@/lib/image/formats";
 import { displayName } from "@/lib/image/samples";
+import { savedBytes, savedFiles } from "@/lib/image/weight";
 import { type Order, ORDERS } from "@/lib/dock/order";
 import { marks } from "@/lib/dock/ruler";
 import type { DockItem, DockStore } from "@/lib/dock/store";
@@ -53,13 +54,16 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
   const name = displayName(file);
   const output = row.result?.output ?? null;
   const working = row.status === "waiting" || row.status === "working";
-  const percent = output ? percentSaved(file.size, output.blob.size) : 0;
+  const weight = output ? savedBytes(output) : 0;
+  const percent = output ? percentSaved(file.size, weight) : 0;
+  const heavier = output !== null && weight > file.size;
   const resized = output !== null && (output.width !== output.srcWidth || output.height !== output.srcHeight);
   const facts = output
-    ? [output.format === format ? FORMAT_LABEL[format] : t("{from} to {to}", { from: FORMAT_LABEL[format], to: FORMAT_LABEL[output.format] }), resized ? t("{from} to {to}", { from: pixels(output.srcWidth, output.srcHeight), to: pixels(output.width, output.height) }) : pixels(output.width, output.height)]
+    ? [output.format === format ? FORMAT_LABEL[format] : t("{from} to {to}", { from: FORMAT_LABEL[format], to: FORMAT_LABEL[output.format] }), resized ? t("{from} to {to}", { from: pixels(output.srcWidth, output.srcHeight), to: pixels(output.width, output.height) }) : pixels(output.width, output.height), ...(output.widths.length ? [plural(savedFiles(output).length, "{count} file", "{count} files")] : [])]
     : [FORMAT_LABEL[format], formatBytes(file.size, lang)];
-  const shareText = `${percent > 0 ? "−" : percent < 0 ? "+" : ""}${formatPercent(Math.abs(percent), lang)}`;
-  const thumb = store.url(id, output?.thumb);
+  const shareText = output ? formatChange(file.size, weight, lang) : "";
+  const shareSaid = percent > 0 ? t("{percent} percent smaller", { percent }) : percent < 0 ? t("{percent} percent larger", { percent: -percent }) : weight === file.size ? t("As heavy as the original") : t("About as heavy as the original");
+  const thumb = store.url(id, output?.thumb ?? row.thumb);
   const again = row.stale ? t("Compress with current settings") : t("Try again");
   const place = output?.after?.place ? "there" : output?.before?.place ? "gone" : null;
 
@@ -67,6 +71,7 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
     <li className="row" data-chosen={chosen || undefined} data-status={row.status}>
       <button
         type="button"
+        id={`row-${id}`}
         className="row-main"
         aria-current={chosen || undefined}
         onClick={() => onSelect(id)}
@@ -106,13 +111,13 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
             <i role="progressbar" aria-label={t("Progress for {name}", { name: inSentence(name) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(row.progress * 100)} />
           </p>
         ) : output ? (
-          <p className="bar bar-after" style={{ "--share": output.blob.size / most, "--wdth": 124 - 0.62 * Math.max(0, percent) } as CSSProperties}>
+          <p className="bar bar-after" style={{ "--share": weight / most, "--wdth": 124 - 0.62 * Math.max(0, percent) } as CSSProperties}>
             <i aria-hidden="true" />
             <span className="plain">Pressed</span>
-            <b className="nums" data-weight={output.blob.size}>
-              {formatBytes(output.blob.size, lang)}
+            <b className="nums" data-weight={weight}>
+              {formatBytes(weight, lang)}
             </b>
-            <span className="bar-share nums" aria-hidden="true" dir="ltr">
+            <span className="bar-share nums" data-heavier={heavier || undefined} aria-hidden="true" dir="ltr">
               {shareText}
             </span>
           </p>
@@ -130,19 +135,23 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
                 <span>Still says where it was taken</span>
               </span>
             ) : null}
+            {output.animation === "moves" && !output.kept ? <span>Still moves</span> : null}
+            {format === "svg" ? <span>A drawing became pixels</span> : null}
+            {output.wanted ? <span>{t("Too small for {size} px", { size: pixels(output.wanted.width, output.wanted.height) })}</span> : null}
+            {heavier ? <span className="row-bad">Heavier than the original</span> : null}
             {output.animation === "lost" ? <span className="row-bad">Only the first frame was kept</span> : null}
             {output.missed ? <span className="row-bad">{output.missed === "size" ? "Over target" : "Below the wanted score"}</span> : null}
             {row.stale ? <span className="row-bad">Old settings</span> : null}
           </p>
         ) : null}
       </div>
-      <p className="row-share nums">
+      <p className="row-share nums" data-heavier={heavier || undefined}>
         {output && !working ? (
           <>
             <span className="share-sign" aria-hidden="true" dir="ltr">
               {shareText}
             </span>
-            <span className="plain">{percent >= 0 ? t("{percent} percent smaller", { percent }) : t("{percent} percent larger", { percent: -percent })}</span>
+            <span className="plain">{shareSaid}</span>
           </>
         ) : null}
       </p>
@@ -159,7 +168,7 @@ const Row = memo(function Row({ store, item: { id, own }, chosen, most, saveAs, 
               </button>
             ) : null}
             {canSave(row) && saveAs ? (
-              <button type="button" className="icon-btn" aria-label={t("Download {name}", { name: inSentence(saveAs) })} title={t("Download {name}", { name: saveAs })} onClick={() => onDownload(id)}>
+              <button type="button" className="icon-btn" aria-label={t("Download {name}", { name: inSentence(saveAs) })} title={t("Download {name}", { name: saveAs })} onClick={(event) => (event.detail > 1 ? undefined : onDownload(id))}>
                 <ArrowDownToLine size={20} strokeWidth={1.9} aria-hidden="true" />
               </button>
             ) : null}

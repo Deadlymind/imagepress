@@ -1,4 +1,5 @@
 import { computePlan } from "./plan";
+import { whyNot } from "./sniff";
 import type { ResizeSettings, SourceFormat } from "./types";
 
 /** Main-thread decoding, for SVG (which workers cannot decode) and as a fallback for everything else. */
@@ -37,7 +38,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("This file is not an image the browser can open."));
+      void whyNot(blob).then((message) => reject(new Error(message)));
     };
     img.src = url;
   });
