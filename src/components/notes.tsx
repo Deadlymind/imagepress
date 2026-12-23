@@ -10,7 +10,7 @@ export function Notes({ before, after, busy }: { before: readonly Fact[]; after:
       <thead>
         <tr>
           <th scope="col">
-            <span className="plain">Note</span>
+            <span className="plain">{t("Note")}</span>
           </th>
           <th scope="col">In the original</th>
           <th scope="col">After pressing</th>
