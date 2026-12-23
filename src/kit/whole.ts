@@ -185,18 +185,19 @@ export function useWholeWords(): void {
     let width = window.innerWidth;
     let gone = false;
     // Many pages change their columns a moment after the window has changed, and the headline has another width then.
-    // It is measured again as soon as that has come to rest, but not for ever: a page that answers every new size with
-    // another one would never end.
-    let again = 8;
+    // It is measured again on the way, so that nobody sees it torn, and once more when all has come to rest. But not for
+    // ever: a page that answers every new size with another one would never end.
+    let [again, ends] = [8, 4];
     let rest: ReturnType<typeof setTimeout> | undefined;
     const widths = new WeakMap<Element, number>();
     const watch =
       typeof ResizeObserver === "function"
         ? new ResizeObserver((entries) => {
             if (!entries.some(({ target }) => Math.abs((widths.get(target) ?? target.clientWidth) - target.clientWidth) > 1)) return;
+            if (again-- > 0) soon();
             clearTimeout(rest);
             rest = setTimeout(() => {
-              if (again-- > 0) soon();
+              if (ends-- > 0) soon();
             }, 90);
           })
         : null;
@@ -213,7 +214,7 @@ export function useWholeWords(): void {
     const turned = () => {
       if (window.innerWidth === width) return;
       width = window.innerWidth;
-      again = 8;
+      [again, ends] = [8, 4];
       soon();
     };
     // Now, before the words are drawn for the first time, and again with the right letters. The English words are in
