@@ -762,11 +762,13 @@ body:has(.dock) {
 /* On most phones longer words on the first tool take two lines: "Afbeeldingen toevoegen". */
 @media (min-width: 351px) and (max-width: 430px) {
   html:not([lang="en"]) .dock-tools .btn {
-    padding-inline: 12px;
-    font-size: 15px;
+    padding-inline: 10px;
+    font-size: 14.5px;
     line-height: 1.1;
     text-align: start;
     white-space: normal;
+    overflow-wrap: normal;
+    hyphens: manual;
   }
 }
 /* The narrowest phones: the tools stay large enough for a finger, and when the words on the first one need more room, they fall out of sight. */
