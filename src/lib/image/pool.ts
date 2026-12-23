@@ -16,12 +16,13 @@ export interface PoolJob {
 }
 
 export type PoolEvent =
-  | { type: "start"; id: string }
-  | { type: "progress"; id: string; progress: number }
+  | { type: "start"; id: string; key: string }
+  | { type: "progress"; id: string; key: string; progress: number }
   /** A small copy of the original, to be shown until the result is there. */
   | { type: "thumb"; id: string; thumb: Blob }
   | { type: "done"; id: string; key: string; output: ProcessOutput }
-  | { type: "error"; id: string; message: string }
+  | { type: "error"; id: string; key: string; message: string }
+  /** Somebody stopped the image. */
   | { type: "cancelled"; id: string };
 
 interface QueuedJob extends PoolJob {
@@ -163,7 +164,7 @@ export class EncoderPool {
       }
       const job = this.queue.shift()!;
       slot.job = job;
-      this.emit({ type: "start", id: job.id });
+      this.emit({ type: "start", id: job.id, key: job.key });
       void this.send(slot, job, job.sourceFormat === "svg");
     }
   }
@@ -187,7 +188,7 @@ export class EncoderPool {
       }
       const job = slot.job;
       this.removeSlot(slot);
-      if (job) this.emit({ type: "error", id: job.id, message: "The encoder ran out of memory or crashed on this image." });
+      if (job) this.emit({ type: "error", id: job.id, key: job.key, message: "The encoder ran out of memory or crashed on this image." });
       this.pump();
     };
     this.slots.push(slot);
@@ -221,7 +222,7 @@ export class EncoderPool {
     } catch (error) {
       if (slot.job !== job) return;
       slot.job = null;
-      this.emit({ type: "error", id: job.id, message: error instanceof Error ? error.message : "This image could not be opened." });
+      this.emit({ type: "error", id: job.id, key: job.key, message: error instanceof Error ? error.message : "This image could not be opened." });
       this.pump();
     }
   }
@@ -231,9 +232,11 @@ export class EncoderPool {
     const job = slot.job;
     if (!job || job.id !== message.id) return;
     switch (message.type) {
-      case "progress":
       case "thumb":
         this.emit(message);
+        return;
+      case "progress":
+        this.emit({ ...message, key: job.key });
         return;
       case "need-decode":
         void this.send(slot, job, true);
@@ -245,7 +248,7 @@ export class EncoderPool {
         return;
       case "error":
         slot.job = null;
-        this.emit(message);
+        this.emit({ ...message, key: job.key });
         this.pump();
         return;
     }
@@ -266,7 +269,7 @@ export class EncoderPool {
       const job = this.queue.shift()!;
       const current = { job, cancelled: false };
       this.mainJob = current;
-      this.emit({ type: "start", id: job.id });
+      this.emit({ type: "start", id: job.id, key: job.key });
       let decoded: Decoded | null = null;
       try {
         await breathe();
@@ -285,7 +288,7 @@ export class EncoderPool {
           },
           {
             onProgress: (progress) => {
-              if (!current.cancelled) this.emit({ type: "progress", id: job.id, progress });
+              if (!current.cancelled) this.emit({ type: "progress", id: job.id, key: job.key, progress });
             },
             onThumb: (thumb) => {
               if (!current.cancelled) this.emit({ type: "thumb", id: job.id, thumb });
@@ -299,7 +302,7 @@ export class EncoderPool {
         if (!current.cancelled) this.emit({ type: "done", id: job.id, key: job.key, output });
       } catch (error) {
         if (!current.cancelled && !(error instanceof CancelledError)) {
-          this.emit({ type: "error", id: job.id, message: error instanceof Error ? error.message : "This image could not be processed." });
+          this.emit({ type: "error", id: job.id, key: job.key, message: error instanceof Error ? error.message : "This image could not be processed." });
         }
       } finally {
         decoded?.close();

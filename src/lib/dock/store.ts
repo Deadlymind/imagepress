@@ -164,13 +164,14 @@ export class DockStore {
   private readonly hear = (event: PoolEvent): void => {
     const entry = this.entries.get(event.id);
     if (!entry) return;
+    if (event.type === "thumb") return this.set(event.id, { thumb: event.thumb });
+    if (event.type === "cancelled") return this.set(event.id, { status: "stopped", progress: 0 });
+    // A job with earlier settings may still get its turn before it is replaced. Taken for the new one, that would never be asked for.
+    if (event.key !== entry.key) return;
     if (event.type === "start") this.set(event.id, { status: "working", progress: 0.05 });
     else if (event.type === "progress") this.set(event.id, { progress: event.progress });
-    else if (event.type === "thumb") this.set(event.id, { thumb: event.thumb });
     else if (event.type === "error") this.set(event.id, { status: "failed", progress: 0, result: null, stale: false, error: event.message });
-    else if (event.type === "cancelled") this.set(event.id, { status: "stopped", progress: 0 });
     else {
-      if (event.key !== entry.key) return;
       const result: Result = { key: event.key, output: event.output };
       entry.results.push(result);
       while (entry.results.length > MOST_RESULTS) {
@@ -287,11 +288,22 @@ export class DockStore {
   }
 
   stop(id: string): void {
-    void this.pool?.then((pool) => pool.cancel(id));
+    void this.pool?.then((pool) => {
+      pool.cancel(id);
+      this.halt(id);
+    });
   }
 
   stopAll(): void {
-    void this.pool?.then((pool) => pool.cancelAll());
+    void this.pool?.then((pool) => {
+      pool.cancelAll();
+      for (const id of this.onDock) this.halt(id);
+    });
+  }
+
+  /** What is not in the line yet, because its first bytes are still being read, does not get into it any more. */
+  private halt(id: string): void {
+    if (this.row(id).status === "waiting") this.set(id, { status: "stopped", progress: 0 });
   }
 
   /** What this browser can write, once it has been found out. */

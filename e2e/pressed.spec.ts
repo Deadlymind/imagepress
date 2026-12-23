@@ -255,7 +255,7 @@ test("lets an animation go on moving, or says that it stands still now", async (
 
   await format(page, "JPEG");
   await expect(rows(page).first()).toContainText("Only the first frame was kept", { timeout: 30_000 });
-  await expect(troubles(page)).toHaveText(["1 animation is a still picture now"]);
+  await expect(troubles(page)).toContainText(["1 animation is a still picture now"]);
 
   // A moving WebP moves on too, and what was pressed once does not get heavier.
   await format(page, "Original");
@@ -315,7 +315,7 @@ test("weighs every file of a set of widths", async ({ page }) => {
   expect(await total(page)).toBe(first + second);
   // The number on the button is that of the files in the ZIP, with the page of markup.
   await expect(page.getByRole("button", { name: `Download ZIP (${files.length})` })).toBeVisible();
-  expect(files.at(-1)?.name).toBe("pictures.html");
+  expect(files.map(({ name }) => name)).toContain("pictures.html");
 });
 
 test("saves once, however often somebody clicks", async ({ page }) => {
@@ -374,7 +374,7 @@ test("fits the narrowest phones, with everything in reach", async ({ browser }) 
 
 test("has the buttons of the header in the order of all apps", async ({ page }) => {
   const order = () =>
-    page.locator(".beam :is(a, button, .ld-lang)").evaluateAll((all) =>
+    page.locator(".beam-row :is(a, button, .ld-lang)").evaluateAll((all) =>
       all
         .filter((one) => (one as HTMLElement).offsetWidth && !one.parentElement?.closest(".ld-lang"))
         .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)

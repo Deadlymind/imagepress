@@ -73,7 +73,7 @@ describe("the dock", () => {
     store.want(list, at(40));
     await settle();
     expect(store.row(list[0].id).result?.output).toBe(first);
-    hear({ type: "error", id: list[0].id, message: "No." });
+    hear({ type: "error", id: list[0].id, key: jobs[1].key, message: "No." });
     expect(store.row(list[0].id)).toMatchObject({ status: "failed", result: null, stale: false });
     // Back to the settings it was made with, it is there again.
     store.want(list, at(80));
@@ -85,7 +85,7 @@ describe("the dock", () => {
     const list = [{ id: store.take(file("a.jpg")) }];
     store.want(list, at(80));
     await settle();
-    hear({ type: "start", id: jobs[0].id });
+    hear({ type: "start", id: jobs[0].id, key: jobs[0].key });
     const thumb = new Blob(["small"]);
     hear({ type: "thumb", id: jobs[0].id, thumb });
     expect(store.row(list[0].id)).toMatchObject({ status: "working", thumb });
@@ -108,6 +108,53 @@ describe("the dock", () => {
     await settle();
     expect(store.row(list[0].id).result?.output).toBe(first);
     expect(jobs).toHaveLength(2);
+  });
+
+  it("does not take the turn of an earlier job for its own", async () => {
+    const { store, jobs, finish, hear } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    // The settings change, and before the encoder hears of it the image gets its turn with the old ones.
+    store.want(list, at(40));
+    hear({ type: "start", id: list[0].id, key: jobs[0].key });
+    hear({ type: "progress", id: list[0].id, key: jobs[0].key, progress: 0.99 });
+    expect(store.row(list[0].id)).toMatchObject({ status: "waiting", progress: 0 });
+    await settle();
+    // It used to stay at 99% for good, because nobody asked for the new one.
+    expect(jobs).toHaveLength(2);
+    finish(jobs[0]);
+    expect(store.row(list[0].id).status).toBe("waiting");
+    const output = finish(jobs[1]);
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", stale: false, result: { output } });
+  });
+
+  it("does not blame new settings for a failure with the old ones", async () => {
+    const { store, jobs, finish, hear } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }];
+    store.want(list, at(80));
+    await settle();
+    store.want(list, at(40));
+    hear({ type: "error", id: list[0].id, key: jobs[0].key, message: "No." });
+    await settle();
+    expect(jobs).toHaveLength(2);
+    finish(jobs[1]);
+    expect(store.row(list[0].id)).toMatchObject({ status: "done", error: undefined });
+  });
+
+  it("can stop an image that is not in the line yet", async () => {
+    const { store, jobs } = dock();
+    const list = [{ id: store.take(file("a.jpg")) }, { id: store.take(file("b.jpg")) }, { id: store.take(file("c.jpg")) }];
+    store.want(list.slice(0, 2), at(80));
+    store.stop(list[0].id);
+    await settle();
+    expect(jobs.map(({ id }) => id)).toEqual([list[1].id]);
+    expect(store.row(list[0].id).status).toBe("stopped");
+    store.want(list, at(80));
+    store.stopAll();
+    await settle();
+    expect(jobs).toHaveLength(1);
+    expect(store.row(list[2].id).status).toBe("stopped");
   });
 
   it("ignores the answer to settings that no longer apply", async () => {
@@ -200,9 +247,9 @@ describe("the dock", () => {
     store.want(list, at(80), true);
     await settle();
     finish(jobs[0]);
-    hear({ type: "error", id: list[1].id, message: "No." });
+    hear({ type: "error", id: list[1].id, key: jobs[1].key, message: "No." });
     hear({ type: "cancelled", id: list[2].id });
-    hear({ type: "start", id: list[3].id });
+    hear({ type: "start", id: list[3].id, key: jobs[3].key });
     store.want(list, at(40), true);
     store.close();
     store.want(list, at(40), true);
@@ -239,7 +286,7 @@ describe("the dock", () => {
     const list = [{ id: store.take(file("a.jpg")) }];
     store.want(list, at(80));
     await settle();
-    hear({ type: "start", id: list[0].id });
+    hear({ type: "start", id: list[0].id, key: jobs[0].key });
     hear({ type: "cancelled", id: list[0].id });
     store.want(list, at(80));
     await settle();
@@ -259,10 +306,10 @@ describe("the dock", () => {
     await settle();
     const rows = store.rows();
     calls = 0;
-    hear({ type: "progress", id: jobs[0].id, progress: 0.4 });
+    hear({ type: "progress", id: jobs[0].id, key: jobs[0].key, progress: 0.4 });
     expect(calls).toBe(1);
     expect(store.rows()).toBe(rows);
-    hear({ type: "error", id: jobs[0].id, message: "No." });
+    hear({ type: "error", id: jobs[0].id, key: jobs[0].key, message: "No." });
     expect(store.rows()).not.toBe(rows);
     expect(store.row(list[0].id)).toMatchObject({ status: "failed", error: "No." });
     stop();

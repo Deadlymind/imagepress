@@ -122,12 +122,7 @@ export function PressHouse({ before, children }: { before: number; children: Rea
             </div>
           </div>
         </div>
-        <div className="slit" ref={slit}>
-          <div className="shot">
-            <img src={PHOTO_SMALL} width={1200} height={800} alt="Red, white, yellow and blue cabins on a fjord at dusk" fetchPriority="high" />
-            <canvas ref={canvas} aria-hidden="true" data-on={weighed ? "" : undefined} />
-          </div>
-        </div>
+        {/* On a slow line the page is drawn as it comes. The bed has its place before the photo, so it does not push it later. */}
         <div className="bed on-steel">
           <div className="weight-bar" aria-hidden="true">
             <i />
@@ -157,6 +152,12 @@ export function PressHouse({ before, children }: { before: number; children: Rea
               </button>
               <Link href={weighed ? `/compress/?sample=photo&quality=${quality}` : "/compress/?sample=photo"}>Open this photo in the compressor</Link>
             </div>
+          </div>
+        </div>
+        <div className="slit" ref={slit}>
+          <div className="shot">
+            <img src={PHOTO_SMALL} width={1200} height={800} alt="Red, white, yellow and blue cabins on a fjord at dusk" fetchPriority="high" />
+            <canvas ref={canvas} aria-hidden="true" data-on={weighed ? "" : undefined} />
           </div>
         </div>
       </section>
