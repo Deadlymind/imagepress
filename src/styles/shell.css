@@ -147,12 +147,12 @@
     height: 44px;
   }
 }
-/* In these languages the words of the pages would be torn apart in the bar of a small tablet. */
-@media (max-width: 860px) {
-  :root:is([lang="de"], [lang="es"], [lang="fr"], [lang="id"], [lang="nl"], [lang="pt"], [lang="ru"], [lang="uk"]) .beam-menu {
+/* Most languages have longer words than English. In the bar of a tablet they would be torn apart. */
+@media (max-width: 980px) {
+  :root:not([lang="en"]) .beam-menu {
     display: inline-grid;
   }
-  :root:is([lang="de"], [lang="es"], [lang="fr"], [lang="id"], [lang="nl"], [lang="pt"], [lang="ru"], [lang="uk"]) .beam :is(.beam-links:not(:popover-open), .ld-design) {
+  :root:not([lang="en"]) .beam :is(.beam-links:not(:popover-open), .ld-design) {
     display: none;
   }
 }

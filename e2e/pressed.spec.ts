@@ -464,7 +464,7 @@ test("never tears the words of the header apart, in any language", async ({ page
     await page.evaluate((lang) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: lang })), language);
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await page.waitForTimeout(120);
-    for (const width of [721, 768, 820, 861, 1024, 1400]) {
+    for (const width of [721, 768, 900, 981, 1100, 1400]) {
       await page.setViewportSize({ width, height: 900 });
       for (const fault of await faults()) wrong.push(`${language} ${width}: ${fault}`);
     }
