@@ -1,5 +1,7 @@
 // Settings that people choose in one design and look for in the other. Runs with both designs behind the real web server.
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { exifSegment, makeExif, withSegments } from "../scripts/exif.mjs";
 import { listen, open, stored } from "./both/steps";
 
 const underClassicName = async (page: Page) => (await stored(page))["local imagepress:settings:v1"];
@@ -57,5 +59,35 @@ test("clearing the settings on the privacy page clears them in both designs, and
   await clear.click();
   await open(page, "/compress/", "classic");
   await expect(page.getByRole("textbox", { name: "Text to add to file names" })).toHaveValue("-min");
+  expect(faults).toEqual([]);
+});
+
+test("a photo that is handed back as it was leaves its place behind in the classic design as well", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/compress/", "classic");
+  // So coarse already that pressing it once more would only make it heavier.
+  const data = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(300, 200);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("No canvas");
+    for (let i = 0; i < 4000; i += 1) {
+      context.fillStyle = `hsl(${70 + ((i * 47) % 70)} 45% ${20 + ((i * 13) % 50)}%)`;
+      context.fillRect((i * 7919) % 300, (i * 104_729) % 200, 3 + (i % 11), 2 + (i % 7));
+    }
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.2 })).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  });
+  const plain = Buffer.from(data, "base64");
+  const noted = withSegments(plain, exifSegment(makeExif({ make: "Pinhole & Sons", author: "Olive Aperture", place: { latitude: 67.90214, longitude: 14.00387, altitude: 3 } })));
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "leaves.jpg", mimeType: "image/jpeg", buffer: noted });
+  await expect(page.getByText("Already optimised")).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^Download leaves/ }).click()]);
+  const bytes = readFileSync(await download.path());
+  for (const word of ["Pinhole", "Olive"]) {
+    expect(noted.includes(word)).toBe(true);
+    expect(bytes.includes(word)).toBe(false);
+  }
+  // Nothing else is gone: it is the file from before the camera's notes were put in, byte by byte.
+  expect(bytes.equals(plain)).toBe(true);
   expect(faults).toEqual([]);
 });
