@@ -313,7 +313,7 @@ function squeezed(): string[] {
   return faults;
 }
 
-const widths = [1440, 1280, 1180, 1100, 1024, 900, 768, 640, 480, 430, 390, 360, 320];
+const widths = [1440, 1280, 1180, 1100, 1024, 900, 768, 744, 640, 480, 430, 390, 360, 320];
 async function visit(browser: Browser, design: Design, route: string): Promise<Page> {
   const context = await browser.newContext({ baseURL: home, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 800 } });
   if (design === "new") await context.addCookies([{ name: "loadout-look", value: "new", domain: ".deadlymind.com", path: "/" }]);

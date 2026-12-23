@@ -363,3 +363,14 @@
     --label: 104px;
   }
 }
+
+/* Three pictures beside each other on a phone leave little room for their names. */
+@media (max-width: 480px) {
+  .contest-pictures {
+    gap: 8px;
+  }
+  .contest-pictures span {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}
