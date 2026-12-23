@@ -115,16 +115,18 @@ function part(heads: readonly HTMLElement[], language: string): void {
   }
 }
 
-function fit(language: string): void {
+/** Measures the headlines of the page and returns them. */
+function fit(language: string): readonly HTMLElement[] {
   const page = document.documentElement;
   // A size that glides to its new value would be measured on the way there.
   page.dataset.wholeStill = "";
-  measure(page, language);
+  const heads = measure(page, language);
   void page.offsetWidth;
   delete page.dataset.wholeStill;
+  return heads;
 }
 
-function measure(page: HTMLElement, language: string): void {
+function measure(page: HTMLElement, language: string): readonly HTMLElement[] {
   for (const head of document.querySelectorAll<HTMLElement>("[data-whole-size], [data-whole-room], [data-whole-line]")) {
     for (const name of ["size", "room", "line"]) {
       head.style.removeProperty(`--whole-${name}`);
@@ -135,6 +137,7 @@ function measure(page: HTMLElement, language: string): void {
   const shown = [...document.querySelectorAll<HTMLElement>(all)].filter((head) => head.clientWidth > 2 && head.scrollWidth <= head.clientWidth + 1 && !head.closest(theirs));
   if (language !== "en") shrink(page, shown);
   part(shown, language);
+  return shown;
 }
 
 /** Makes headlines smaller whose longest word does not fit. */
@@ -181,19 +184,37 @@ export function useWholeWords(): void {
     let frame = 0;
     let width = window.innerWidth;
     let gone = false;
+    // Many pages change their columns a moment after the window has changed, and the headline has another width then.
+    // It is measured again, but not for ever: a page that answers every new size with another one would never rest.
+    let again = 8;
+    const widths = new WeakMap<Element, number>();
+    const watch =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver((entries) => {
+            const other = entries.some(({ target }) => Math.abs((widths.get(target) ?? target.clientWidth) - target.clientWidth) > 1);
+            if (other && again-- > 0) soon();
+          })
+        : null;
+    const now = () => {
+      for (const head of fit(language)) {
+        widths.set(head, head.clientWidth);
+        watch?.observe(head);
+      }
+    };
     const soon = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => fit(language));
+      frame = requestAnimationFrame(now);
     };
     const turned = () => {
       if (window.innerWidth === width) return;
       width = window.innerWidth;
+      again = 8;
       soon();
     };
     // Now, before the words are drawn for the first time, and again with the right letters. The English words are in
     // the page from the start.
     if (language !== "en") {
-      fit(language);
+      now();
       soon();
     }
     void document.fonts?.ready.then(() => gone || soon());
@@ -201,6 +222,7 @@ export function useWholeWords(): void {
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
+      watch?.disconnect();
       window.removeEventListener("resize", turned);
     };
   }, [language, at]);
