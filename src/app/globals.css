@@ -165,3 +165,9 @@
     font-family: var(--font-heading);
   }
 }
+
+/* The name of a preset stays whole in its tile. */
+html[lang="pl"] button.p-2\.5 > span.text-sm {
+  font-size: 13px;
+  gap: 5px;
+}
