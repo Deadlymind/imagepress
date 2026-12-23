@@ -41,7 +41,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       },
       {
         q: "What happens to animations?",
-        a: "They go on moving when you choose WebP or “Best for each image”: every frame is pressed on its own, and the file usually gets much lighter. With “Original”, a GIF or PNG that moves stays as it is, because browsers cannot write moving ones. JPEG and PNG as the new format keep only the first frame, and ImagePress tells you so. The same goes for browsers that cannot take an animation apart.",
+        a: "They go on moving when you choose WebP or “Best for each image”: every frame is pressed on its own, and the file usually gets much lighter. With “Original”, a GIF or PNG that moves stays as it is, because browsers cannot write moving ones. Only a new size makes it a WebP. JPEG and PNG as the new format hold a single picture, so only the first frame is kept. Some browsers cannot take an animation apart. There it stays as it is, or keeps only its first frame when it gets a new size. ImagePress always tells you when an animation stands still.",
       },
       {
         q: "Which format should I choose?",

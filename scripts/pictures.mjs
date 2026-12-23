@@ -29,6 +29,15 @@ function chunk(type, data) {
  * @param {{ width: number, height: number, depth?: number, type?: number, laced?: boolean, chunks?: [string, number[]][], paint: (x: number, y: number) => number[] }} kind
  */
 export function writePng({ width, height, depth = 8, type = 6, laced = false, chunks = [], paint }) {
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([depth, type, 0, 0, laced ? 1 : 0], 8);
+  return Buffer.concat([SIGNATURE, chunk("IHDR", head), ...chunks.map(([name, data]) => chunk(name, data)), chunk("IDAT", pack({ width, height, depth, type, laced, paint })), chunk("IEND", [])]);
+}
+
+/** The pixels of a PNG as they stand in the file. */
+function pack({ width, height, depth, type, laced, paint }) {
   const per = SAMPLES[type];
   const back = Math.max(1, (per * depth) >> 3);
   const rows = [];
@@ -53,11 +62,34 @@ export function writePng({ width, height, depth = 8, type = 6, laced = false, ch
       above = row;
     }
   }
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(width, 0);
-  head.writeUInt32BE(height, 4);
-  head.set([depth, type, 0, 0, laced ? 1 : 0], 8);
-  return Buffer.concat([SIGNATURE, chunk("IHDR", head), ...chunks.map(([name, data]) => chunk(name, data)), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", [])]);
+  return deflateSync(Buffer.concat(rows));
+}
+
+/**
+ * A PNG that moves. `paint` gives red, green, blue and alpha of a pixel in a frame, `delay` is in milliseconds.
+ * @param {{ width: number, height: number, frames: number, delay?: number, paint: (x: number, y: number, frame: number) => number[] }} film
+ */
+export function writeApng({ width, height, frames, delay = 80, paint }) {
+  let turn = 0;
+  const numbers = (...all) => {
+    const bytes = Buffer.alloc(all.length * 4);
+    all.forEach((value, i) => bytes.writeUInt32BE(value, i * 4));
+    return bytes;
+  };
+  const head = numbers(width, height, 0x08060000, 0).subarray(0, 13);
+  const out = [SIGNATURE, chunk("IHDR", head), chunk("acTL", numbers(frames, 0))];
+  for (let frame = 0; frame < frames; frame += 1) {
+    // Size, place, time as a fraction of 1000, and that the frame replaces the one before.
+    out.push(chunk("fcTL", numbers(turn, width, height, 0, 0, delay * 65536 + 1000, 0).subarray(0, 26)));
+    turn += 1;
+    const data = pack({ width, height, depth: 8, type: 6, laced: false, paint: (x, y) => paint(x, y, frame) });
+    if (!frame) out.push(chunk("IDAT", data));
+    else {
+      out.push(chunk("fdAT", Buffer.concat([numbers(turn), data])));
+      turn += 1;
+    }
+  }
+  return Buffer.concat([...out, chunk("IEND", [])]);
 }
 
 /** Reads a PNG: every pixel as red, green, blue and alpha of 16 bits each, and the names of its chunks. */

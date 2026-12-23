@@ -215,8 +215,8 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
   const pressMoving = async (): Promise<Outcome | null> => {
     const still = () => draw(basePlan, null);
     if (mayStay && settings.mode === "target" && fits) return keep("fits", still());
-    // Nobody asked for another format, and none of these can be written.
-    if (mayStay && fits && settings.format === "original" && src !== "webp") return keep("moves", still());
+    // Of the formats that move only WebP can be written. Whoever asks for the one it has gets it as it came, over the wanted size too.
+    if (mayStay && src !== "webp" && (settings.format === src || (settings.format === "original" && fits))) return keep("moves", still());
     if (!mayStay && (settings.format === "jpeg" || settings.format === "png")) return null;
     const film = support.webp && canStay(src) ? await openFilm(bytes, OUTPUT_MIME[src]) : null;
     // Rather a file that was not pressed than one that stands still.

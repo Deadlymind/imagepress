@@ -320,7 +320,7 @@ export function Settings({ dock, example }: { dock: Dock; example: string | null
       <Weight {...part} mayWritePng={shown === "png" || shown === "original" || shown === "best"} />
       <Group title={t("Format")}>
         <Choice label={t("Output format")} hideLabel lead value={shown} options={formats} onChange={(format) => change({ format })} />
-        {shown === "original" ? <p className="hint">Each image keeps its format. BMP, SVG and still GIF files become PNG, and an animation stays as it is.</p> : null}
+        {shown === "original" ? <p className="hint">Each image keeps its format. BMP, SVG and still GIF files become PNG, and animations go on moving.</p> : null}
         {shown === "best" ? <p className="hint">{settings.mode === "target" ? "Every image is tried in each format. The one that looks best at this size is kept." : "Every image is tried in each format, and the lightest file is kept."}</p> : null}
         {writes && !writes.avif ? <p className="hint">{writes.webp ? "This browser cannot write AVIF, so it is not offered." : "This browser cannot write AVIF or WebP, so they are not offered."}</p> : null}
       </Group>

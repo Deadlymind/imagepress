@@ -38,8 +38,8 @@ export function animationText({ animation, kept }: Pick<ProcessOutput, "animatio
     if (!kept) return t("It goes on moving. Every frame was pressed on its own.");
     if (kept !== "moves") return "";
     if (!canMove) return t("This browser can only write still pictures, so the animation stays as it came.");
-    if (asked === "original") return t("This animation stays as it came. With WebP as the format it goes on moving, and it usually gets much lighter.");
-    return t("This animation is too long to be pressed here, so it stays as it came.");
+    if (asked === "webp" || asked === "best") return t("This animation is too long to be pressed here, so it stays as it came.");
+    return t("This animation stays as it came. With WebP as the format it goes on moving, and it usually gets much lighter.");
   }
   if (animation !== "lost") return "";
   if (!canMove) return t("This browser can only write still pictures, so only the first frame was kept.");

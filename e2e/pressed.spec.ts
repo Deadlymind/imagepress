@@ -2,7 +2,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { exifSegment, makeExif, withSegments } from "../scripts/exif.mjs";
-import { readPng, writeGif, writePng } from "../scripts/pictures.mjs";
+import { readPng, writeApng, writeGif, writePng } from "../scripts/pictures.mjs";
 import { add, harbour, kindOf, lamp, open, pressed, rows, saved, sizeOf, total, weightsOf } from "./dock";
 import { png, type Sample } from "./samples";
 import { settle, shoot, sizes, watch } from "./site";
@@ -73,7 +73,7 @@ const apart = (page: Page, a: Buffer, b: Buffer) =>
 const filmOf = (page: Page, file: Buffer, type: string, spots: readonly (readonly [number, number])[]) =>
   page.evaluate(
     async ({ data, type, spots }) => {
-      const decoder = new ImageDecoder({ data: Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)), type });
+      const decoder = new ImageDecoder({ data: Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)), type, preferAnimation: true });
       await decoder.tracks.ready;
       const track = decoder.tracks.selectedTrack;
       if (!track) throw new Error("Nothing to see");
@@ -89,6 +89,14 @@ const filmOf = (page: Page, file: Buffer, type: string, spots: readonly (readonl
     },
     { data: file.toString("base64"), type, spots },
   );
+type Film = Awaited<ReturnType<typeof filmOf>>;
+
+/** As many frames, each for as long, just as often, and showing the same. */
+function expectSameFilm(before: Film, after: Film): void {
+  expect(after.loops).toBe(before.loops);
+  expect(after.frames.map(({ time }) => time)).toEqual(before.frames.map(({ time }) => time));
+  before.frames.forEach(({ colours }, i) => colours.forEach((colour, spot) => colour.forEach((value, k) => expect(Math.abs(value - after.frames[i].colours[spot][k]), `frame ${i}, place ${spot}`).toBeLessThan(16))));
+}
 
 test("changes no pixel of a PNG that keeps all of its colours", async ({ page }) => {
   await page.goto("/compress/");
@@ -247,11 +255,9 @@ test("lets an animation go on moving, or says that it stands still now", async (
   expect(moving.bytes.length).toBeLessThan(film.length / 4);
   // Where the ball begins, where it passes, where it ends, and the ground.
   const spots = [[30, 80], [120, 80], [210, 80], [120, 10]] as const;
-  const [before, after] = [await filmOf(page, film, "image/gif", spots), await filmOf(page, moving.bytes, "image/webp", spots)];
-  expect(after.frames).toHaveLength(12);
-  expect(after.loops).toBe(before.loops);
-  expect(after.frames.map(({ time }) => time)).toEqual(before.frames.map(({ time }) => time));
-  before.frames.forEach(({ colours: shown }, i) => shown.forEach((colour, spot) => colour.forEach((value, k) => expect(Math.abs(value - after.frames[i].colours[spot][k]), `frame ${i}, place ${spot}`).toBeLessThan(16))));
+  const before = await filmOf(page, film, "image/gif", spots);
+  expect(before.frames).toHaveLength(12);
+  expectSameFilm(before, await filmOf(page, moving.bytes, "image/webp", spots));
 
   await format(page, "JPEG");
   await expect(rows(page).first()).toContainText("Only the first frame was kept", { timeout: 30_000 });
@@ -264,7 +270,38 @@ test("lets an animation go on moving, or says that it stands still now", async (
   await pressed(page, 2);
   const again = await savedRow(page, 1);
   expect(again.bytes.length).toBeLessThanOrEqual(moving.bytes.length);
-  expect((await filmOf(page, again.bytes, "image/webp", spots)).frames).toHaveLength(12);
+  expectSameFilm(before, await filmOf(page, again.bytes, "image/webp", spots));
+});
+
+test("keeps an animated PNG as it is when it is to stay a PNG", async ({ page }) => {
+  await page.goto("/compress/");
+  await expect(rows(page)).toHaveCount(3);
+  // A bar that is half see-through walks over the picture.
+  const film = writeApng({ width: 160, height: 90, frames: 6, delay: 120, paint: (x, y, i) => (Math.abs(x - 20 - i * 24) < 10 ? [217, 48, 31, 128] : [x, y * 2, 90, 255]) });
+  await add(page, image("bar.png", film));
+  await expect(rows(page)).toHaveCount(1);
+  for (const name of ["Original", "PNG"]) {
+    await format(page, name);
+    await expect(rows(page).first()).toContainText("Animation, left as it was", { timeout: 30_000 });
+    // It came back as a WebP although a PNG was asked for.
+    const { name: called, bytes } = await savedRow(page, 0);
+    expect(called).toBe("bar-min.png");
+    expect(bytes.equals(film), name).toBe(true);
+  }
+  // It is about twice as heavy as this. Nothing can be done about that in this format, so it says so.
+  await page.getByRole("radio", { name: "Hit a size" }).check();
+  await page.getByRole("textbox", { name: "Keep each file under" }).fill("20");
+  await expect(rows(page).first()).toContainText("Over target", { timeout: 30_000 });
+  await expect(rows(page).first()).toContainText("Animation, left as it was");
+  await expect(troubles(page)).toHaveText(["1 image is over the target size"]);
+  await page.getByRole("radio", { name: "Keep the look" }).check();
+  await format(page, "WebP");
+  await expect(rows(page).first()).toContainText("PNG to WebP", { timeout: 30_000 });
+  await expect(rows(page).first()).toContainText("Still moves");
+  const spots = [[20, 45], [140, 45], [80, 10]] as const;
+  const before = await filmOf(page, film, "image/png", spots);
+  expect(before.frames).toHaveLength(6);
+  expectSameFilm(before, await filmOf(page, (await savedRow(page, 0)).bytes, "image/webp", spots));
 });
 
 test("does not press what fits already", async ({ page }) => {
@@ -306,15 +343,18 @@ test("weighs every file of a set of widths", async ({ page }) => {
   await open(page);
   await format(page, "WebP");
   await page.getByRole("switch", { name: "Make a set for a web page" }).check();
-  await expect(page.getByRole("button", { name: /^Download ZIP \(\d+\)$/ })).toBeEnabled({ timeout: 60_000 });
-  const { bytes } = await saved(page, () => page.getByRole("button", { name: /^Download ZIP/ }).click());
+  const widths = page.getByRole("textbox", { name: "Widths in pixels" });
+  await widths.fill("160, 320");
+  await widths.blur();
+  // Three files for the one, three for the other, and the page of markup.
+  await expect(page.getByRole("button", { name: "Download ZIP (7)" })).toBeEnabled({ timeout: 60_000 });
+  const { bytes } = await saved(page, () => page.getByRole("button", { name: "Download ZIP (7)" }).click());
   const files = filesOf(bytes);
   const weigh = (stem: string) => files.filter(({ name }) => name.startsWith(stem)).reduce((sum, file) => sum + file.bytes.length, 0);
   const [first, second] = await weightsOf(page, ".rows-list");
   expect([first, second]).toEqual([weigh("harbour-"), weigh("lamp-")]);
   expect(await total(page)).toBe(first + second);
-  // The number on the button is that of the files in the ZIP, with the page of markup.
-  await expect(page.getByRole("button", { name: `Download ZIP (${files.length})` })).toBeVisible();
+  expect(files).toHaveLength(7);
   expect(files.map(({ name }) => name)).toContain("pictures.html");
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exifSegment, makeExif } from "../../../scripts/exif.mjs";
+import { writeApng, writePng } from "../../../scripts/pictures.mjs";
 import { isAnimated } from "./animation";
 import { readBytes } from "./contents";
 import { ascii, crc32 } from "./containers";
@@ -193,6 +194,9 @@ describe("noticing that a picture moves", () => {
   it("counts the frames of a GIF", () => {
     expect(isAnimated(make.gif(1))).toBe(false);
     expect(isAnimated(make.gif(2))).toBe(true);
+    const still = { width: 9, height: 7, paint: (x: number, y: number) => [x * 20, y * 20, 90, 255] };
+    expect(isAnimated(writePng(still))).toBe(false);
+    expect(isAnimated(writeApng({ ...still, frames: 2 }))).toBe(true);
     expect(isAnimated(make.gif(12))).toBe(true);
   });
 

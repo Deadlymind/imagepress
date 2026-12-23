@@ -122,6 +122,23 @@ test.describe("the press on the home page", () => {
     expect(page.workers()).toHaveLength(0);
   });
 
+  test("keeps the photo in its place, however far the plate is down", async ({ page }) => {
+    await page.goto("/");
+    await atRest(page);
+    for (const size of [sizes.phone, { width: 768, height: 1024 }, sizes.desktop, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(size);
+      const heights: number[][] = [];
+      // From the widest letters to the narrowest.
+      for (const key of ["Home", "End"]) {
+        await slider(page).focus();
+        await page.keyboard.press(key);
+        await page.waitForTimeout(500);
+        heights.push(await page.locator(":is(.plate, .slit)").evaluateAll((all) => all.map((one) => (one as HTMLElement).offsetHeight)));
+      }
+      expect(heights[1], `${size.width} px`).toEqual(heights[0]);
+    }
+  });
+
   test("can be dragged with a finger on a phone", async ({ browser }) => {
     const context = await browser.newContext({ viewport: sizes.phone, hasTouch: true, isMobile: true });
     const page = await context.newPage();

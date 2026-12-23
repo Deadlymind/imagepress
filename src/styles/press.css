@@ -62,9 +62,12 @@
 .press-title {
   /* Languages that need more letters get smaller ones, so that the photo keeps its room. */
   --fit: clamp(0.72, 38 / var(--letters, 38), 1);
-  font-size: calc(clamp(36px, 5.9vw, 92px) * var(--fit));
-  /* Always room for the same two lines, however narrow the letters are. */
-  max-width: calc(1.9em + var(--wdth) * 0.112em);
+  font-size: calc(clamp(36px, 5.9vw, 89px) * var(--fit));
+  /*
+    In this typeface every text is as wide as (--wdth - 5) times a number of its own. The box shrinks in the same
+    measure, so the lines break at the same places all the way down: the plate keeps its height and the photo its place.
+  */
+  max-width: calc((var(--wdth) - 5) / (var(--wide) - 5) * 100%);
 }
 .plate .lead {
   margin-block-start: 14px;
@@ -237,7 +240,6 @@
   }
   .press-title {
     font-size: calc(clamp(33px, 9.6vw, 46px) * var(--fit));
-    max-width: calc(3.2em + var(--wdth) * 0.062em);
   }
   .plate {
     padding-block: 20px 42px;

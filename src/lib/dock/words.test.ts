@@ -84,6 +84,8 @@ describe("what the dock says", () => {
   it("says what became of an animation, and only advises what helps", () => {
     const stays = { animation: "moves", kept: "moves" } as const;
     expect(animationText(stays, "original", true)).toContain("WebP");
+    // An animated PNG that is to stay a PNG.
+    expect(animationText(stays, "png", true)).toContain("WebP");
     expect(animationText(stays, "original", false)).not.toContain("WebP");
     expect(animationText(stays, "webp", true)).toContain("too long");
     expect(animationText({ animation: "moves", kept: null }, "webp", true)).toContain("goes on moving");
