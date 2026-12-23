@@ -430,6 +430,58 @@ test("has the buttons of the header in the order of all apps", async ({ page }) 
   // The other design is a row of the menu there.
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.locator("#pages").getByRole("link", { name: "Classic design" })).toBeVisible();
+  await shoot(page, "beam-menu");
+});
+
+test("never tears the words of the header apart, in any language", async ({ page }) => {
+  /** Words that stand in two lines, and what is missing from the bar and the menu together. */
+  const faults = () =>
+    page.locator(".beam").evaluate((bar) => {
+      const seen = (one: Element | null) => !!one?.getClientRects().length;
+      const found: string[] = [];
+      for (const link of bar.querySelectorAll(".beam-row a, .beam-row button")) {
+        if (!seen(link)) continue;
+        const walk = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null)
+          for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            const lines = new Set([...range.getClientRects()].filter(({ width }) => width).map(({ top }) => Math.round(top)));
+            // Japanese and Chinese may break between any two signs.
+            if (lines.size > 1 && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word[0])) found.push(word[0]);
+          }
+      }
+      if (seen(bar.querySelector(".beam-links")) === seen(bar.querySelector(".beam-menu"))) found.push("either the pages or the menu");
+      if (seen(bar.querySelector(".beam-row > .ld-design")) === seen(bar.querySelector(".beam-menu"))) found.push("either the design button or the menu");
+      if (document.documentElement.scrollWidth > innerWidth) found.push("too wide");
+      return found;
+    });
+  const wrong: string[] = [];
+  await page.goto("/");
+  await settle(page);
+  for (const language of ["en", "ar", "bn", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "ur", "vi", "zh"]) {
+    await page.evaluate((lang) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: lang })), language);
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await page.waitForTimeout(120);
+    for (const width of [721, 768, 820, 861, 1024, 1400]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const fault of await faults()) wrong.push(`${language} ${width}: ${fault}`);
+    }
+  }
+  expect(wrong).toEqual([]);
+
+  // A small tablet has the pages in the bar in English, and in the menu in Russian.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/?lang=en");
+  await expect(page.locator("#pages").getByRole("link")).toHaveCount(3);
+  await expect(page.locator("#pages").getByRole("link", { name: "FAQ" })).toBeVisible();
+  await page.goto("/?lang=ru");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.locator("#pages")).toBeHidden();
+  await page.locator(".beam-menu").click();
+  await expect(page.locator("#pages").getByRole("link")).toHaveCount(4);
+  await shoot(page, "beam-menu-ru");
 });
 
 test("keeps the settings below the header to the very end of the page", async ({ page }) => {

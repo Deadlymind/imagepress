@@ -73,9 +73,32 @@
 .beam-links a:hover {
   background: color-mix(in srgb, var(--on-steel) 12%, transparent);
 }
-/* On phones the design is changed from the menu, everywhere else from the bar. */
+/* The menu has a row for the other design. In the bar there is a button for it. */
 .beam-links .ld-design-row {
   display: none;
+}
+/* The pages as a menu. It can only open where the button for it is shown. */
+.beam-links:popover-open {
+  position: fixed;
+  inset-block: calc(var(--beam) + 6px) auto;
+  inset-inline: auto var(--side);
+  display: grid;
+  min-width: 210px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--steel-line);
+  border-radius: 4px;
+  background: var(--steel-deep);
+  color: var(--on-steel);
+}
+.beam-links:popover-open a {
+  min-height: 46px;
+}
+.beam-links:popover-open .ld-design-row {
+  display: flex;
+  margin-block-start: 8px;
+  border-block-start: 1px solid var(--steel-line);
+  border-radius: 0 0 3px 3px;
 }
 .beam-links a[aria-current="page"] {
   text-decoration: underline;
@@ -115,38 +138,22 @@
   .beam-menu {
     display: inline-grid;
   }
-  .beam-links {
-    position: fixed;
-    inset: calc(var(--beam) + 6px) var(--side) auto auto;
-    margin: 0;
-    min-width: 210px;
-    padding: 8px;
-    border: 1px solid var(--steel-line);
-    border-radius: 4px;
-    background: var(--steel-deep);
-    color: var(--on-steel);
-  }
-  .beam-links:popover-open {
-    display: grid;
-  }
-  .beam-links:not(:popover-open) {
-    display: none;
-  }
-  .beam-links a {
-    min-height: 46px;
-  }
-  .beam-links .ld-design-row {
-    display: flex;
-    margin-block-start: 8px;
-    border-block-start: 1px solid var(--steel-line);
-    border-radius: 0 0 3px 3px;
-  }
+  .beam-links:not(:popover-open),
   .beam .ld-design {
     display: none;
   }
   .beam :is(.k-loadout, .icon-btn) {
     width: 42px;
     height: 44px;
+  }
+}
+/* In these languages the words of the pages would be torn apart in the bar of a small tablet. */
+@media (max-width: 860px) {
+  :root:is([lang="de"], [lang="es"], [lang="fr"], [lang="id"], [lang="nl"], [lang="pt"], [lang="ru"], [lang="uk"]) .beam-menu {
+    display: inline-grid;
+  }
+  :root:is([lang="de"], [lang="es"], [lang="fr"], [lang="id"], [lang="nl"], [lang="pt"], [lang="ru"], [lang="uk"]) .beam :is(.beam-links:not(:popover-open), .ld-design) {
+    display: none;
   }
 }
 @media (max-width: 380px) {
