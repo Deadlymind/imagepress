@@ -63,6 +63,8 @@ test("open work in the classic design is not lost", async ({ page, context }) =>
   await shows(page, "classic");
   const keeps = await page.locator("script[data-keeps]").count();
   const field = page.locator("textarea, input, canvas, [contenteditable]").first();
+  // Many tools are drawn only when the page is awake. Whoever counts too early skips the test and proves nothing.
+  if (!keeps) await field.waitFor({ state: "attached", timeout: 10_000 }).catch(() => undefined);
   test.skip(!keeps && !(await field.count()), "nobody can work on this page");
   if (!keeps) {
     await field.dispatchEvent("input", { bubbles: true });
@@ -84,6 +86,7 @@ test("the new design leaves alone what the classic one has saved", async ({ page
   await page.goto(tool);
   await shows(page, "classic");
   const fields = page.locator("textarea:visible, input[type=text]:visible, input:not([type]):visible, input[type=number]:visible");
+  await fields.first().waitFor({ timeout: 5000 }).catch(() => undefined);
   for (const field of (await fields.all()).slice(0, 5)) if (await field.isEditable()) await field.fill("12").catch(() => undefined);
   await page.waitForTimeout(1800);
   const before = await stored(page);
