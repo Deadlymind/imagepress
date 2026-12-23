@@ -37,7 +37,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Does ImagePress remove EXIF data and location information?",
-    a: "Yes. Images are redrawn before they are saved, so camera details, GPS coordinates and other embedded metadata are not carried over. The picture is rotated correctly first, so photos keep their orientation. The one exception is an image marked \"Already optimised\": it is returned unchanged, including its metadata.",
+    a: "Yes. Images are redrawn before they are saved, so camera details, GPS coordinates and other embedded metadata are not carried over. The picture is rotated correctly first, so photos keep their orientation. A picture that is handed back as it was is cleaned too, without touching a pixel.",
   },
   {
     q: "How many images can I process at once?",

@@ -1,6 +1,7 @@
 import { OUTPUT_MIME, isLossyFormat, isOpaqueFormat, resolveOutputFormat } from "./formats";
 import { computePlan, isIdentityPlan, scalePlan } from "./plan";
 import { splitStats } from "./quantize-fix";
+import { withoutContents } from "./strip";
 import type { EncodeSettings, EncoderSupport, OutputFormat, ProcessOutput, RenderPlan, SourceFormat } from "./types";
 
 /**
@@ -378,7 +379,9 @@ export async function processImage(input: ProcessInput, hooks: ProcessHooks = {}
     (blob.size >= input.original.size || (src === format && (await isAnimated(input.original, src))))
   ) {
     outFormat = keepable;
-    blob = input.original.slice(0, input.original.size, OUTPUT_MIME[keepable]);
+    // Not a pixel is touched. What a camera or a program wrote beside the picture, such as the place, goes all the same.
+    const bytes = new Uint8Array(await input.original.arrayBuffer());
+    blob = new Blob([withoutContents(bytes) ?? bytes], { type: OUTPUT_MIME[keepable] });
     keptOriginal = true;
     quality = null;
     colors = null;

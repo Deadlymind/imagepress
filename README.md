@@ -17,7 +17,7 @@ Two designs of this app live at the same address: the classic one, which visitor
 - **PNG colour reduction**: PNG output can be reduced to a palette of up to 256 colours (the technique dedicated PNG optimisers use), or kept lossless.
 - **Resize**: limit width and height, scale by percentage, or set an exact size with cover, contain or stretch. Images are never upscaled unless you allow it.
 - **Background colour** for transparent images that are saved as JPEG.
-- **Results**: a row per image with thumbnail, original and new dimensions, original and new size and percent saved, plus totals for the whole batch. Images that would get bigger in the same format and size are returned unchanged and marked "Already optimised".
+- **Results**: a row per image with thumbnail, original and new dimensions, original and new size and percent saved, plus totals for the whole batch. Images that would get bigger in the same format and size keep every pixel and are marked "Already optimised"; only what a camera wrote beside the picture is taken out.
 - **Before and after comparison**: a slider dialog that wipes between the original and the compressed image, usable with mouse, touch and keyboard.
 - **Responsive while working**: encoding runs in a pool of Web Workers with `OffscreenCanvas`, with per-file progress, cancel for one image or the whole batch, and a main-thread fallback where workers or `OffscreenCanvas` are unavailable.
 - **Download**: one file at a time, or everything as a ZIP. File names take a suffix or prefix, and duplicates inside a ZIP are numbered.
@@ -152,7 +152,7 @@ Each image is one job. A job is decoded in a worker with `createImageBitmap` (SV
 
 ## Privacy
 
-Nothing a user adds is sent anywhere. The app is static HTML, CSS and JavaScript. Images are read with the browser File and Clipboard APIs, and results are generated as local downloads. Re-encoding drops EXIF data, including location. The only things saved are the light or dark theme preference and the compression settings, in `localStorage`.
+Nothing a user adds is sent anywhere. The app is static HTML, CSS and JavaScript. Images are read with the browser File and Clipboard APIs, and results are generated as local downloads. EXIF data, including location, never ends up in a result. The only things saved are the light or dark theme preference and the compression settings, in `localStorage`.
 
 ## Limitations
 
@@ -160,5 +160,5 @@ Nothing a user adds is sent anywhere. The app is static HTML, CSS and JavaScript
 - JPEG, WebP and AVIF are written by the browser's built-in encoders, so results vary slightly between browsers and are not as small as the best dedicated encoders (MozJPEG, for example).
 - PNG colour reduction runs in JavaScript and is skipped for images above 16 megapixels, which are saved as lossless PNG instead. It does not dither, so smooth gradients can show banding at low quality.
 - Only the first frame of an animated GIF, WebP or AVIF is kept.
-- Colour profiles are converted to sRGB, and metadata is not preserved. An image marked "Already optimised" is the exception: it is the original file, metadata included.
+- Colour profiles are converted to sRGB, and metadata is not preserved. An image marked "Already optimised" is the original picture without its metadata; its colour profile stays.
 - Very large images and very large batches are limited by the device's memory. The canvas size limit of the browser (16,384 pixels per side in Chrome) also applies.
