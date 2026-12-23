@@ -24,7 +24,10 @@ function chunk(type, data) {
   return Buffer.concat([numbers.subarray(0, 4), body, numbers.subarray(4)]);
 }
 
-/** A PNG of any kind. `paint(x, y)` gives the samples of a pixel, as numbers of `depth` bits. The rows use all five filters in turn. */
+/**
+ * A PNG of any kind. `paint` gives the samples of a pixel, as numbers of `depth` bits. The rows use all five filters in turn.
+ * @param {{ width: number, height: number, depth?: number, type?: number, laced?: boolean, chunks?: [string, number[]][], paint: (x: number, y: number) => number[] }} kind
+ */
 export function writePng({ width, height, depth = 8, type = 6, laced = false, chunks = [], paint }) {
   const per = SAMPLES[type];
   const back = Math.max(1, (per * depth) >> 3);
