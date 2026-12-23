@@ -17,13 +17,14 @@ export function SiteHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              // On small tablets the longest languages need this room for the design button.
+              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:max-[840px]:[&:is(:lang(ru),:lang(uk))]:px-1!"
             >
               {l.label}
             </Link>
           ))}
         </nav>
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5 md:max-[840px]:[&:is(:lang(ru),:lang(uk))]:gap-0!">
           <LanguageMenu />
           <ThemeToggle />
           <Button asChild size="lg" className="hidden sm:inline-flex">
