@@ -376,6 +376,24 @@
   }
 }
 
+/* On small phones three columns of long words need all the room there is. */
+@media (max-width: 400px) {
+  html:not([lang="en"]) .manifest-sheet {
+    padding-inline: 12px;
+  }
+  html:not([lang="en"]) .manifest :is(th, td) {
+    padding-inline-end: 8px;
+    font-size: 15px;
+  }
+  html:not([lang="en"]) .manifest tr > :last-child {
+    padding-inline-end: 0;
+  }
+}
+@media (max-width: 340px) {
+  html:not([lang="en"]) .manifest :is(th, td) {
+    font-size: 14px;
+  }
+}
 /* The names under the three photos stay whole where the columns are narrow. */
 @media (min-width: 861px) and (max-width: 1100px) {
   .contest-pictures {
