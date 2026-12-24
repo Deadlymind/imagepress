@@ -828,8 +828,19 @@ body:has(.dock) {
   .dock {
     --cover: var(--head);
   }
-  .slit-room {
+  /* The room of the picture has its own rule in slit.css, which comes later: so this one weighs more. */
+  .dock .slit-room {
     position: static;
+  }
+}
+/* On a small phone on its side the scale has two rows. There the tools leave with the page. */
+@media (max-height: 400px) and (max-width: 640px) {
+  .dock {
+    --cover: 0px;
+  }
+  .dock .dock-head {
+    position: relative;
+    inset-block-start: 0;
   }
 }
 /* There the scale is one row, and the picture takes exactly what is left. */

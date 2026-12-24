@@ -419,3 +419,25 @@ test.describe("the dock", () => {
     await context.close();
   });
 });
+
+test("shows every image of the list on a phone held sideways", async ({ page }) => {
+  for (const [width, height] of [
+    [568, 320],
+    [667, 375],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/compress/?sample=1");
+    const rows = page.locator(".rows-list > .row");
+    await expect(rows).toHaveCount(3);
+    for (const row of await rows.all()) {
+      const seen = await row.evaluate((one) => {
+        one.scrollIntoView({ block: "center", behavior: "instant" });
+        const { left, right, top, bottom } = one.getBoundingClientRect();
+        const hit = document.elementFromPoint((left + right) / 2, Math.min((top + bottom) / 2, top + 40));
+        return !!hit && one.contains(hit);
+      });
+      expect(seen, `a row at ${width} × ${height}`).toBe(true);
+    }
+  }
+});
