@@ -219,6 +219,7 @@
   font-weight: 600;
 }
 .manifest [data-gone] {
+  overflow-wrap: normal;
   color: var(--red-text);
   font-weight: 600;
 }
@@ -375,6 +376,16 @@
   }
 }
 
+/* The names under the three photos stay whole where the columns are narrow. */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .contest-pictures {
+    gap: 8px;
+  }
+  .contest-pictures span {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}
 /* Long words of other languages stay whole beside the photo. */
 @media (min-width: 900px) and (max-width: 1180px) {
   html:not([lang="en"]) .luggage-side .h2 {

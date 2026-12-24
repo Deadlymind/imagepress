@@ -855,3 +855,67 @@ body:has(.dock) {
     font-size: 16px;
   }
 }
+/* Between phone and desktop the title has a line of its own above the tools, and scrolls away as on a phone. Beside them it had been a tower of five lines over the picture. */
+@media (min-width: 641px) and (max-width: 860px) {
+  .dock {
+    --title: 34px;
+  }
+  .dock-head {
+    height: calc(var(--head) + var(--title));
+    inset-block-start: calc(-1 * var(--title));
+  }
+  .dock-plate {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0 4px;
+  }
+  .dock-title {
+    --wdth: clamp(64, 104 * 44 / var(--letters, 36), 104);
+    flex: 1 0 100%;
+    height: var(--title);
+    padding-block-start: 12px;
+    font-size: 19px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dock-tools {
+    flex: 1;
+    height: calc(var(--head) - var(--slot));
+  }
+  .dock-tools .btn {
+    margin-inline-end: auto;
+  }
+}
+/* On a phone on its side the words beside the figure keep the width of their longest word. */
+@media (max-height: 520px) and (min-width: 641px) and (max-width: 1080px) {
+  .dock-bed .bed-row {
+    grid-template-columns: auto minmax(min-content, 1fr) minmax(0, auto);
+  }
+  .dock-bed .bed-facts p {
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+  .dock-bed[data-working] .bed-save {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (min-width: 641px) and (max-width: 800px) {
+  .dock-bed .bed-row {
+    column-gap: 14px;
+  }
+  .dock-bed .bed-weight {
+    font-size: 34px;
+  }
+  .dock-bed .bed-facts {
+    font-size: 14px;
+  }
+  .dock-bed .bed-doors {
+    gap: 8px;
+  }
+  .dock-bed .bed-doors .btn {
+    padding-inline: 11px;
+    font-size: 15px;
+  }
+}

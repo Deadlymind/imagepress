@@ -8,8 +8,9 @@ export function useSeen(element: RefObject<HTMLElement | null>): boolean {
     const target = element.current;
     if (!target || seen) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setSeen(true);
+      (entries) => {
+        // While a page starts, several reports can arrive at once: any of them counts.
+        if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
       },
       { rootMargin: "35% 0px" },
     );
