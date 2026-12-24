@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePicker } from "@/components/shell/use-images";
-import { closePress } from "@/lib/image/press-once";
+import { closePress, openPress } from "@/lib/image/press-once";
 import { detectEncoderSupport } from "@/lib/image/support";
 import type { EncoderSupport } from "@/lib/image/types";
 import { setPendingFiles } from "@/lib/pending-files";
@@ -18,6 +18,7 @@ export function Closing() {
   const [support, setSupport] = useState<EncoderSupport | null>(null);
 
   useEffect(() => {
+    openPress();
     let active = true;
     void detectEncoderSupport().then((found) => {
       if (active) setSupport(found);

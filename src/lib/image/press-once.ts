@@ -11,6 +11,8 @@ interface Waiting {
 }
 
 let pool: Promise<EncoderPool> | null = null;
+/** False once the page was left. A section can still be loading its sample then, and must not start new workers. */
+let isOpen = false;
 let count = 0;
 const waiting = new Map<string, Waiting>();
 
@@ -27,6 +29,7 @@ function hear(event: PoolEvent): void {
 }
 
 export async function pressOnce(file: File, sourceFormat: SourceFormat, settings: EncodeSettings, progress?: (progress: number) => void): Promise<ProcessOutput> {
+  if (!isOpen) throw new Error("Cancelled");
   pool ??= detectEncoderSupport().then((support) => new EncoderPool(support, hear));
   const opening = pool;
   const encoder = await opening;
@@ -40,8 +43,13 @@ export async function pressOnce(file: File, sourceFormat: SourceFormat, settings
   });
 }
 
+export function openPress(): void {
+  isOpen = true;
+}
+
 /** Ends all workers. Whoever still waits for a result is told so. */
 export function closePress(): void {
+  isOpen = false;
   void pool?.then((one) => one.dispose());
   pool = null;
   for (const one of waiting.values()) one.fail(new Error("Cancelled"));

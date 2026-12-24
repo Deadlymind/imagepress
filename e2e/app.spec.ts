@@ -122,6 +122,20 @@ test.describe("the press on the home page", () => {
     expect(page.workers()).toHaveLength(0);
   });
 
+  test("starts nothing for a page that was left while its pictures were loading", async ({ page }) => {
+    await page.route("**/samples/**", async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue().catch(() => undefined);
+    });
+    await page.goto("/");
+    await page.locator(".contest").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "FAQ" }).click();
+    await page.waitForURL("**/faq/");
+    await page.waitForTimeout(3000);
+    expect(page.workers()).toHaveLength(0);
+  });
+
   test("keeps the photo in its place, however far the plate is down", async ({ page }) => {
     await page.goto("/");
     await atRest(page);
